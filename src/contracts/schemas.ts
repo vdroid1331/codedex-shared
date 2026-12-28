@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { LANGUAGES, MAX_CODE_LENGTH, MAX_INPUT_LENGTH, RUN_STATUSES, SUBMISSION_STATUSES, VERDICTS } from './constants.js';
+import { type Difficulty, LANGUAGES, MAX_CODE_LENGTH, MAX_INPUT_LENGTH, RUN_STATUSES, SUBMISSION_STATUSES, VERDICTS } from './constants.js';
 
 const count = z.number().int().min(0);
 
@@ -126,6 +126,36 @@ export const submissionResultSchema = z.object({
     message: z.string().optional()
 });
 export type SubmissionResult = z.infer<typeof submissionResultSchema>;
+
+/** A submission in a list. Lists are sorted by time, newest first. */
+export const submissionSummarySchema = submissionResultSchema.omit({ message: true }).extend({ createdAt: z.string() });
+export type SubmissionSummary = z.infer<typeof submissionSummarySchema>;
+
+/** Answer to GET /api/v1/submissions/:id */
+export const submissionDetailsSchema = submissionResultSchema.extend({ createdAt: z.string(), code: z.string() });
+export type SubmissionDetails = z.infer<typeof submissionDetailsSchema>;
+
+/** How far a user got with a problem. `todo` are those they never submitted. */
+export const PROBLEM_PROGRESS = ['solved', 'attempted', 'todo'] as const;
+export type ProblemProgress = (typeof PROBLEM_PROGRESS)[number];
+
+/** Ids of problems. `attempted` are the ones without an accepted submission. */
+export const userProgressSchema = z.object({ solved: z.array(z.string()), attempted: z.array(z.string()) });
+export type UserProgress = z.infer<typeof userProgressSchema>;
+
+/** What everyone can see of a user's submissions. Days are in UTC, and only those with submissions. */
+export const userActivitySchema = z.object({
+    days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), count })),
+    /** Problems solved last, newest first */
+    solved: z.array(z.object({ problemId: z.string(), solvedAt: z.string() }))
+});
+export type UserActivity = z.infer<typeof userActivitySchema>;
+
+/** For each difficulty, how many problems there are, and how many of them a user has solved. */
+export type SolvedCounts = Record<Difficulty, { solved: number; total: number }>;
+
+/** What everyone can see of a user. */
+export type PublicUser = { id: string; username: string; createdAt: string };
 
 /** What the browser gets while a submission is being judged. */
 export type SubmissionProgress = Progress & { submissionId: string };

@@ -119,7 +119,7 @@ export function requirePermissions(authenticate: Authenticate, ...permissions: P
 }
 
 /** What services call each other in the tokens below. */
-export type ServiceName = 'problem' | 'socket';
+export type ServiceName = 'problem' | 'socket' | 'submission';
 
 const SERVICE_TOKEN_SECONDS = 60;
 const encodeKey = (key: string) => new TextEncoder().encode(key);

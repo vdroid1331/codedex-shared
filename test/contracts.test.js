@@ -43,3 +43,10 @@ test('works as an ES module too', async () => {
     const { LANGUAGES } = await import('codedex-shared/contracts');
     assert.deepStrictEqual(LANGUAGES, contracts.LANGUAGES);
 });
+
+test('a submission in a list has no message or code', () => {
+    const details = { submissionId: 's', problemId: 'p', language: 'CPP', status: 'AC', message: 'm', code: 'c', createdAt: '2026-01-01T00:00:00.000Z' };
+    assert.deepStrictEqual(contracts.submissionDetailsSchema.parse(details), details);
+    const summary = contracts.submissionSummarySchema.parse(details);
+    assert.ok(!('code' in summary) && !('message' in summary));
+});
