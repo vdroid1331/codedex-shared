@@ -1,6 +1,6 @@
 {
   "name": "codedex-shared",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Contracts and server helpers shared by the CodeDex services",
   "license": "ISC",
   "author": "Vinayak Gupta",
@@ -45,6 +45,7 @@
     "node": ">=22"
   },
   "dependencies": {
+    "jose": "^6.3.1",
     "pino": "^9.14.0",
     "zod": "^4.6.7"
   },

@@ -13,8 +13,27 @@ export class BadRequestError extends AppError {
 }
 
 export class UnauthorizedError extends AppError {
-    constructor() {
-        super('Unauthorized', 401, 'You are not allowed to access this resource');
+    constructor(message = 'You are not allowed to access this resource') {
+        super('Unauthorized', 401, message);
+    }
+}
+
+/** We know who it is, but they may not do this. */
+export class ForbiddenError extends AppError {
+    constructor(message = 'You are not allowed to do this') {
+        super('Forbidden', 403, message);
+    }
+}
+
+export class ConflictError extends AppError {
+    constructor(message: string, details?: unknown) {
+        super('Conflict', 409, message, details);
+    }
+}
+
+export class TooManyRequestsError extends AppError {
+    constructor(message = 'Too many attempts. Please wait a while.') {
+        super('TooManyRequests', 429, message);
     }
 }
 

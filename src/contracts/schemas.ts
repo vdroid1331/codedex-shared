@@ -4,9 +4,8 @@ import { LANGUAGES, MAX_CODE_LENGTH, MAX_INPUT_LENGTH, RUN_STATUSES, SUBMISSION_
 
 const count = z.number().int().min(0);
 
-/** Body of POST /api/v1/submissions. */
+/** Body of POST /api/v1/submissions. The user comes from the access token. */
 export const createSubmissionSchema = z.object({
-    userId: z.string().min(1).max(100),
     problemId: z.string().min(1).max(100),
     code: z.string().min(1).max(MAX_CODE_LENGTH),
     language: z.enum(LANGUAGES)

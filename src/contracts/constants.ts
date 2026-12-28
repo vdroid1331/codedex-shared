@@ -37,7 +37,7 @@ export const PROGRESS_CHANNEL = 'submission:progress';
 export const RUN_RESULT_CHANNEL = 'run:result';
 
 export const SOCKET_EVENTS = {
-    /** Browser to server */
+    /** Browser to server. Not used since 1.2: the user comes from the access token */
     setUserId: 'setUserId',
     /** Server to browser: a SubmissionProgress */
     progress: 'submissionProgress',
@@ -47,7 +47,9 @@ export const SOCKET_EVENTS = {
     runResult: 'runResult'
 } as const;
 
-/** Carries the key that our services use to call each other. */
+/** Carries a short-lived token when our services call each other. */
+export const SERVICE_TOKEN_HEADER = 'x-service-token';
+/** Replaced by SERVICE_TOKEN_HEADER in 1.2 */
 export const INTERNAL_KEY_HEADER = 'x-internal-key';
 export const REQUEST_ID_HEADER = 'x-request-id';
 
