@@ -5,8 +5,15 @@ export type Language = (typeof LANGUAGES)[number];
 export const VERDICTS = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'IE'] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
-export const SUBMISSION_STATUSES = ['PENDING', ...VERDICTS] as const;
+export const SUBMISSION_STATUSES = ['PENDING', 'RUNNING', ...VERDICTS] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
+
+/** Whether a submission has its final verdict. */
+export const isJudged = (status: SubmissionStatus): status is Verdict => (VERDICTS as readonly string[]).includes(status);
+
+/** DONE means that the program ran: each case has its own verdict. */
+export const RUN_STATUSES = ['PENDING', 'DONE', 'CE', 'IE'] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -19,8 +26,15 @@ export const SUBMISSION_JOB = 'SubmissionJob';
 export const EVALUATION_QUEUE = 'EvaluationQueue';
 export const EVALUATION_JOB = 'EvaluationJob';
 
+/** Code that a user tries out, without saving a submission. The result is the return value of the job. */
+export const RUN_QUEUE = 'RunQueue';
+export const RUN_JOB = 'RunJob';
+
 /** Redis pub/sub channel for live progress, from the evaluator to the socket service. */
 export const PROGRESS_CHANNEL = 'submission:progress';
+
+/** Redis pub/sub channel for finished runs, from the evaluator to the socket service. */
+export const RUN_RESULT_CHANNEL = 'run:result';
 
 export const SOCKET_EVENTS = {
     /** Browser to server */
@@ -28,7 +42,9 @@ export const SOCKET_EVENTS = {
     /** Server to browser: a SubmissionProgress */
     progress: 'submissionProgress',
     /** Server to browser: a SubmissionResult */
-    result: 'submissionPayloadResponse'
+    result: 'submissionPayloadResponse',
+    /** Server to browser: a RunResult */
+    runResult: 'runResult'
 } as const;
 
 /** Carries the key that our services use to call each other. */
@@ -36,3 +52,5 @@ export const INTERNAL_KEY_HEADER = 'x-internal-key';
 export const REQUEST_ID_HEADER = 'x-request-id';
 
 export const MAX_CODE_LENGTH = 65536;
+/** Of the input a user writes for a run */
+export const MAX_INPUT_LENGTH = 65536;

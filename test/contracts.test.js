@@ -21,6 +21,24 @@ test('progress needs a test number only while running', () => {
     assert.ok(!contracts.progressMessageSchema.safeParse({ ...message, stage: 'running' }).success);
 });
 
+test('a submission job names its problem, or has the tests like before 1.1', () => {
+    const rest = { ...job, testCases: undefined };
+    assert.ok(contracts.submissionJobSchema.safeParse({ ...rest, problemId: 'p', problemVersion: 'v' }).success);
+    assert.ok(contracts.submissionJobSchema.safeParse(job).success);
+    assert.ok(!contracts.submissionJobSchema.safeParse(rest).success);
+});
+
+test('problems are compared exactly unless they say otherwise', () => {
+    const { checker, limits } = contracts.judgingDataSchema.parse({ version: 'v', testCases: job.testCases });
+    assert.deepStrictEqual([checker, limits], [{ type: 'exact' }, {}]);
+    assert.strictEqual(contracts.checkerSchema.parse({ type: 'float' }).tolerance, 1e-6);
+    assert.ok(!contracts.checkerSchema.safeParse({ type: 'custom' }).success);
+});
+
+test('only verdicts are final', () => {
+    assert.deepStrictEqual(contracts.SUBMISSION_STATUSES.filter(status => !contracts.isJudged(status)), ['PENDING', 'RUNNING']);
+});
+
 test('works as an ES module too', async () => {
     const { LANGUAGES } = await import('codedex-shared/contracts');
     assert.deepStrictEqual(LANGUAGES, contracts.LANGUAGES);

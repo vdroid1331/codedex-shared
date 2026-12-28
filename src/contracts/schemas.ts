@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { LANGUAGES, MAX_CODE_LENGTH, SUBMISSION_STATUSES, VERDICTS } from './constants.js';
+import { LANGUAGES, MAX_CODE_LENGTH, MAX_INPUT_LENGTH, RUN_STATUSES, SUBMISSION_STATUSES, VERDICTS } from './constants.js';
 
 const count = z.number().int().min(0);
 
@@ -13,12 +13,45 @@ export const createSubmissionSchema = z.object({
 });
 export type CreateSubmission = z.infer<typeof createSubmissionSchema>;
 
+/** Body of POST /api/v1/runs. Without an input, the sample tests of the problem are run. */
+export const createRunSchema = createSubmissionSchema.extend({ input: z.string().max(MAX_INPUT_LENGTH).optional() });
+export type CreateRun = z.infer<typeof createRunSchema>;
+
 export const testCaseSchema = z.object({
     input: z.string(),
     output: z.string(),
     isSample: z.boolean().default(false)
 });
 export type TestCase = z.infer<typeof testCaseSchema>;
+
+/** How the output of a program is compared with the expected one. */
+export const checkerSchema = z.discriminatedUnion('type', [
+    /** The same text, apart from spaces at the end of lines */
+    z.object({ type: z.literal('exact') }),
+    /** Numbers may differ by `tolerance`, absolute or relative */
+    z.object({ type: z.literal('float'), tolerance: z.number().gt(0).max(1).default(1e-6) }),
+    /** The items of a list, or the lines, may be in any order */
+    z.object({ type: z.literal('unordered') }),
+    /** Python code that defines check(input, expected, actual), which returns whether the output is right */
+    z.object({ type: z.literal('custom'), code: z.string().min(1).max(MAX_CODE_LENGTH) })
+]);
+export type Checker = z.infer<typeof checkerSchema>;
+
+/** The defaults are up to the evaluator. Slower languages get more time than `timeMs`. */
+export const limitsSchema = z.object({
+    timeMs: z.number().int().min(100).max(10000).optional(),
+    memoryMb: z.number().int().min(128).max(1024).optional()
+});
+export type Limits = z.infer<typeof limitsSchema>;
+
+/** What the evaluator needs to know about a problem. `version` changes whenever the rest does. */
+export const judgingDataSchema = z.object({
+    version: z.string().min(1),
+    testCases: z.array(testCaseSchema).min(1),
+    checker: checkerSchema.default({ type: 'exact' }),
+    limits: limitsSchema.default({})
+});
+export type JudgingData = z.infer<typeof judgingDataSchema>;
 
 /** Where the user's solution is in the source file. The driver code is around it. */
 export const solutionPositionSchema = z.object({
@@ -36,11 +69,31 @@ export const submissionJobSchema = z.object({
     language: z.enum(LANGUAGES),
     code: z.string(),
     solutionPosition: solutionPositionSchema.optional(),
-    testCases: z.array(testCaseSchema).min(1),
+    /** The evaluator fetches the tests of this problem */
+    problemId: z.string().min(1).optional(),
+    /** Of the tests when the code was submitted, so that the evaluator knows when to fetch them again */
+    problemVersion: z.string().optional(),
+    /** Instead of problemId, in jobs from before version 1.1 */
+    testCases: z.array(testCaseSchema).min(1).optional(),
     /** Of the request that created the submission, to follow it through the logs */
     requestId: z.string().optional()
-});
+}).refine(job => job.problemId || job.testCases, 'Either problemId or testCases is needed');
 export type SubmissionJobData = z.infer<typeof submissionJobSchema>;
+
+/** A job in RUN_QUEUE. */
+export const runJobSchema = z.object({
+    runId: z.string().min(1),
+    userId: z.string().min(1),
+    language: z.enum(LANGUAGES),
+    code: z.string(),
+    solutionPosition: solutionPositionSchema.optional(),
+    /** Without an output, there is nothing to compare with */
+    cases: z.array(z.object({ input: z.string(), output: z.string().optional() })).min(1),
+    checker: checkerSchema,
+    limits: limitsSchema,
+    requestId: z.string().optional()
+});
+export type RunJobData = z.infer<typeof runJobSchema>;
 
 /** A job in EVALUATION_QUEUE. */
 export const evaluationJobSchema = z.object({
@@ -78,7 +131,35 @@ export type SubmissionResult = z.infer<typeof submissionResultSchema>;
 /** What the browser gets while a submission is being judged. */
 export type SubmissionProgress = Progress & { submissionId: string };
 
-/** A message on PROGRESS_CHANNEL. */
+/** One input that a program was run with. Long texts are cut off. */
+export const runCaseSchema = z.object({
+    input: z.string(),
+    expected: z.string().optional(),
+    output: z.string(),
+    /** What the program wrote to stderr, or why it was stopped */
+    error: z.string(),
+    /** Missing if the program finished and there is no expected output */
+    verdict: z.enum(['AC', 'WA', 'TLE', 'MLE', 'RE']).optional(),
+    timeMs: z.number().min(0)
+});
+export type RunCase = z.infer<typeof runCaseSchema>;
+
+/** What users get to see of a run, over HTTP and over the socket. */
+export const runResultSchema = z.object({
+    runId: z.string().min(1),
+    status: z.enum(RUN_STATUSES),
+    /** The compiler's errors for CE */
+    message: z.string(),
+    /** Can be fewer than were asked for: a program that has to be stopped ends the run */
+    cases: z.array(runCaseSchema)
+});
+export type RunResult = z.infer<typeof runResultSchema>;
+
+/** A message on RUN_RESULT_CHANNEL. */
+export const runMessageSchema = z.object({ userId: z.string().min(1), result: runResultSchema });
+export type RunMessage = z.infer<typeof runMessageSchema>;
+
+/** A message on PROGRESS_CHANNEL. For a run, submissionId is the id of the run. */
 export const progressMessageSchema = z.object({ userId: z.string().min(1), submissionId: z.string().min(1) }).and(progressSchema);
 export type ProgressMessage = z.infer<typeof progressMessageSchema>;
 
