@@ -1,0 +1,59 @@
+{
+  "name": "codedex-shared",
+  "version": "1.0.0",
+  "description": "Contracts and server helpers shared by the CodeDex services",
+  "license": "ISC",
+  "author": "Vinayak Gupta",
+  "repository": "github:vdroid1331/codedex-shared",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "exports": {
+    "./contracts": {
+      "import": {
+        "types": "./dist/esm/contracts/index.d.ts",
+        "default": "./dist/esm/contracts/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/contracts/index.d.ts",
+        "default": "./dist/cjs/contracts/index.js"
+      }
+    },
+    "./server": {
+      "types": "./dist/cjs/server/index.d.ts",
+      "default": "./dist/cjs/server/index.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "contracts": [
+        "./dist/cjs/contracts/index.d.ts"
+      ],
+      "server": [
+        "./dist/cjs/server/index.d.ts"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "lint": "eslint .",
+    "test": "npm run build && node --test \"test/*.test.js\"",
+    "prepack": "npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "pino": "^9.14.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^24.19.5",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.78.0"
+  }
+}
