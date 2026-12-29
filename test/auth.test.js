@@ -26,6 +26,7 @@ test('a valid token gives the user and permissions', async () => {
     const { authenticate, sign } = await setup();
     const user = await authenticate(await bearer(sign()));
     assert.deepStrictEqual([user.id, user.sessionId, user.permissions], ['u', 's', ['submission:create']]);
+    assert.ok(!('username' in user), 'an older token');
     shared.checkPermissions(user, 'submission:create');
     assert.throws(() => shared.checkPermissions(user, 'submission:create', 'role:assign'), { statusCode: 403 });
 });

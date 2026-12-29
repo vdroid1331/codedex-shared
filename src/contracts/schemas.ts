@@ -8,12 +8,14 @@ const count = z.number().int().min(0);
 export const createSubmissionSchema = z.object({
     problemId: z.string().min(1).max(100),
     code: z.string().min(1).max(MAX_CODE_LENGTH),
-    language: z.enum(LANGUAGES)
+    language: z.enum(LANGUAGES),
+    /** Of the browser, such as Europe/Berlin. It decides which day this counts for */
+    timeZone: z.string().max(100).optional()
 });
 export type CreateSubmission = z.infer<typeof createSubmissionSchema>;
 
 /** Body of POST /api/v1/runs. Without an input, the sample tests of the problem are run. */
-export const createRunSchema = createSubmissionSchema.extend({ input: z.string().max(MAX_INPUT_LENGTH).optional() });
+export const createRunSchema = createSubmissionSchema.omit({ timeZone: true }).extend({ input: z.string().max(MAX_INPUT_LENGTH).optional() });
 export type CreateRun = z.infer<typeof createRunSchema>;
 
 export const testCaseSchema = z.object({
@@ -105,6 +107,8 @@ export const evaluationJobSchema = z.object({
     total: count,
     /** Slowest test, including the overhead of starting the process */
     timeMs: z.number().min(0),
+    /** The most that any test needed. Only if all were passed */
+    memoryKb: count.optional(),
     message: z.string(),
     /** From the submission job */
     rejudgeId: z.string().optional(),
@@ -127,6 +131,8 @@ export const submissionResultSchema = z.object({
     passed: count.optional(),
     total: count.optional(),
     timeMs: z.number().min(0).optional(),
+    /** Only for accepted ones since version 1.5 */
+    memoryKb: count.optional(),
     message: z.string().optional()
 });
 export type SubmissionResult = z.infer<typeof submissionResultSchema>;
@@ -152,9 +158,13 @@ export type ProblemProgress = (typeof PROBLEM_PROGRESS)[number];
 export const userProgressSchema = z.object({ solved: z.array(z.string()), attempted: z.array(z.string()) });
 export type UserProgress = z.infer<typeof userProgressSchema>;
 
-/** What everyone can see of a user's submissions. Days are in UTC, and only those with submissions. */
+/** What everyone can see of a user's submissions. Days are those where the user was, and only those with submissions. */
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const userActivitySchema = z.object({
-    days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), count })),
+    /** Where the user last submitted something */
+    today: day.optional(),
+    stats: z.object({ solved: count, currentStreak: count, longestStreak: count, languages: z.array(z.enum(LANGUAGES)) }).optional(),
+    days: z.array(z.object({ date: day, count })),
     /** Problems solved last, newest first */
     solved: z.array(z.object({ problemId: z.string(), solvedAt: z.string() }))
 });
