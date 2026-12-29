@@ -226,8 +226,24 @@ export type AIUsage = {
     models: { name: string; provider: string; used: number; limit: number; unit: 'requests' | 'tokens'; isSpent: boolean }[];
     /** Of the last 7 days. `cached` ones cost nothing */
     kinds: { kind: AIKind; done: number; failed: number; cached: number }[];
+    /** What compares problems, in requests a day. Null without a key */
+    embedding: { name: string; provider: string; used: number; limit: number; isSpent: boolean } | null;
     perUser: number;
     perMinute: number;
     promptVersion: string;
     resetsAt: string;
 };
+
+/** How many problems the AI service asks for at a time. */
+export const EMBEDDING_BATCH = 20;
+
+/** Published problems that still need a vector. `hash` is of the text, so that an old answer isn't saved for a new text. */
+export const textsToEmbedSchema = z.array(z.object({ problemId: id, hash: z.string(), text: z.string().min(1) }));
+export type TextsToEmbed = z.infer<typeof textsToEmbedSchema>;
+
+/** Where each text lies among all others. Only vectors of the same `model` can be compared, and all have the length 1. */
+export const saveEmbeddingsSchema = z.object({
+    model: z.string().min(1).max(100),
+    items: z.array(z.object({ problemId: id, hash: z.string().max(100), vector: z.array(z.number()).min(2).max(4096) })).min(1).max(EMBEDDING_BATCH)
+});
+export type SaveEmbeddings = z.infer<typeof saveEmbeddingsSchema>;
