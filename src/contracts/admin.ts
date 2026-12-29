@@ -14,6 +14,47 @@ export type ProblemStatus = (typeof PROBLEM_STATUSES)[number];
 const code = z.string().max(MAX_CODE_LENGTH);
 const uniqueLanguages = (items: { language: Language }[]) => new Set(items.map(({ language }) => language)).size === items.length;
 
+const NODE_TYPES = ['ListNode', 'TreeNode'] as const;
+const PLAIN_TYPES = ['int', 'long', 'double', 'bool', 'char', 'string'] as const;
+/** Of arguments and answers. Each language has its own name for them. */
+export const VALUE_TYPES = [
+    ...PLAIN_TYPES, ...NODE_TYPES,
+    ...[...PLAIN_TYPES, ...NODE_TYPES].map(type => `${type}[]` as const),
+    ...PLAIN_TYPES.map(type => `${type}[][]` as const)
+] as const;
+export type ValueType = (typeof VALUE_TYPES)[number];
+/** The order of these is the same in every language. */
+export const SORTABLE_TYPES: readonly ValueType[] = ['int[]', 'long[]', 'string[]'];
+
+/** Words that mean something in one of the languages, or that the code around the solution needs */
+const TAKEN = new Set(`
+abstract alignas alignof and any arguments as asm assert async auto await bool boolean break byte case catch char class concept const
+constexpr continue debugger declare def default del delete do double elif else enum eval except explicit export exports extends extern
+false final finally float for friend from function global goto if implements import in inline instanceof int interface is lambda let
+linux long main module mutable namespace native new noexcept nonlocal not null nullptr number operator or package pass private process protected
+public raise register require requires restrict return returnColumnSizes returnSize self short signed sizeof static string struct super switch symbol synchronized template
+this throw throws transient true try type typedef typeid typename typeof undefined union unix unsigned using var virtual void volatile
+while with xor yield`.trim().split(/\s+/));
+const identifier = z.string().max(40).regex(/^[a-z][A-Za-z0-9]*$/, 'Names start with a small letter, and have only letters and digits')
+    .refine(name => !TAKEN.has(name), 'This name has a meaning in one of the languages');
+
+/** The method that users write. The code around it can be made from this, in every language. */
+export const signatureSchema = z.object({
+    name: identifier,
+    params: z.array(z.object({ name: identifier, type: z.enum(VALUE_TYPES) })).min(1, 'Add a parameter').max(10),
+    returns: z.enum(VALUE_TYPES),
+    /** For answers in any order. They are sorted before they are printed */
+    sortAnswer: z.boolean().default(false)
+}).superRefine(({ name, params, returns, sortAnswer }, context) => {
+    const names = [name, ...params.map(param => param.name)];
+    if(new Set(names).size < names.length) context.addIssue({ code: 'custom', path: ['params'], message: 'Give everything a different name' });
+    if(sortAnswer && !SORTABLE_TYPES.includes(returns)) {
+        context.addIssue({ code: 'custom', path: ['sortAnswer'], message: `Only ${SORTABLE_TYPES.join(', ')} can be sorted` });
+    }
+});
+export type Signature = z.infer<typeof signatureSchema>;
+export const generateCodeSchema = z.object({ signature: signatureSchema });
+
 /** Everything a setter writes about a problem, except its tests. */
 export const problemContentSchema = z.object({
     title: z.string().trim().min(1, 'Write a title').max(200),
@@ -25,6 +66,7 @@ export const problemContentSchema = z.object({
     editorial: z.string().max(100000).default(''),
     checker: checkerSchema.default({ type: 'exact' }),
     limits: limitsSchema.default({}),
+    signature: signatureSchema.optional(),
     /** The code around the solution, and what users start with */
     codeStubs: z.array(z.object({
         language: z.enum(LANGUAGES), startSnippet: code.default(''), userSnippet: code.default(''), endSnippet: code.default('')
@@ -33,6 +75,7 @@ export const problemContentSchema = z.object({
     solutions: z.array(z.object({ language: z.enum(LANGUAGES), code: code.min(1) })).refine(uniqueLanguages, 'Each language can only be there once')
 });
 export type ProblemContent = z.infer<typeof problemContentSchema>;
+export type CodeStub = ProblemContent['codeStubs'][number];
 
 /** The version that was open while editing. If there is a newer one by now, the change is refused. */
 const baseVersion = z.number().int().min(1);

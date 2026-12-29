@@ -4,12 +4,12 @@ What the [CodeDex](https://github.com/vdroid1331/codedex-infra) services have in
 
 | Import | Contents | Used by |
 |---|---|---|
-| `codedex-shared/contracts` | Languages, verdicts, queue and event names, permissions, badges, and Zod schemas of forms, of the admin panel, of discussions, of contests and of everything services send each other | Services and frontend |
+| `codedex-shared/contracts` | Languages and what editors call them, verdicts, queue and event names, permissions, badges, and Zod schemas of forms, of the admin panel, of discussions, of contests and of everything services send each other | Services and frontend |
 | `codedex-shared/server` | Environment checks, JSON logger with request ids, errors, health checks, Express middleware, checks of access tokens and service tokens, the audit log, the site settings and how driver code goes around a solution | Services only |
 
 ## Install
 
-    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.7.0/codedex-shared-1.7.0.tgz
+    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.8.0/codedex-shared-1.8.0.tgz
 
 ## Who may do what
 
@@ -32,6 +32,10 @@ Services are never all updated at the same moment, so:
 1. Add a new field as optional and release it as a minor version.
 2. Update the services that read it, then the ones that send it.
 3. Remove the old field last, in a major version.
+
+## Add a language
+
+Put it into `LANGUAGES` and `LANGUAGE_INFO`. TypeScript then complains wherever something is missing. The README of the evaluator has the other steps.
 
 ## Release
 
