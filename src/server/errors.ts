@@ -55,6 +55,13 @@ export class ServiceUnavailableError extends AppError {
     }
 }
 
+/** An admin turned this off for now. */
+export class ClosedError extends AppError {
+    constructor(message: string) {
+        super('Closed', 503, message);
+    }
+}
+
 /**
  * The response for any error. Only an AppError, or a request the web framework refused,
  * is described: anything else could give away how the service works, so `unexpected` is

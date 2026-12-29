@@ -41,7 +41,13 @@ export const twoFactorCodeSchema = z.object({ code });
 
 /** Bodies of the PUT requests below /api/v1/users/:id */
 export const assignRolesSchema = z.object({ roles: z.array(z.enum(ROLES)).min(1).max(ROLES.length) });
-export const setStatusSchema = z.object({ status: z.enum(['active', 'suspended']) });
+export const setStatusSchema = z.object({
+    status: z.enum(['active', 'suspended']),
+    /** The user sees it when they try to log in */
+    reason: z.string().trim().max(500).default(''),
+    /** When a suspension ends by itself. Without it, somebody has to end it */
+    until: z.iso.datetime().refine(date => new Date(date) > new Date(), 'Choose a time in the future').optional()
+});
 
 export const currentUserSchema = z.object({
     id: z.string(),
