@@ -31,9 +31,9 @@ const TAKEN = new Set(`
 abstract alignas alignof and any arguments as asm assert async auto await bool boolean break byte case catch char class concept const
 constexpr continue debugger declare def default del delete do double elif else enum eval except explicit export exports extends extern
 false final finally float for friend from function global goto if implements import in inline instanceof int interface is lambda let
-long module mutable namespace native new noexcept nonlocal not null nullptr number operator or package pass private process protected
-public raise register require requires return self short signed sizeof static string struct super switch symbol synchronized template
-this throw throws transient true try type typedef typeid typename typeof undefined union unsigned using var virtual void volatile
+linux long main module mutable namespace native new noexcept nonlocal not null nullptr number operator or package pass private process protected
+public raise register require requires restrict return returnColumnSizes returnSize self short signed sizeof static string struct super switch symbol synchronized template
+this throw throws transient true try type typedef typeid typename typeof undefined union unix unsigned using var virtual void volatile
 while with xor yield`.trim().split(/\s+/));
 const identifier = z.string().max(40).regex(/^[a-z][A-Za-z0-9]*$/, 'Names start with a small letter, and have only letters and digits')
     .refine(name => !TAKEN.has(name), 'This name has a meaning in one of the languages');
