@@ -61,7 +61,7 @@ test('signatures', () => {
     const accepts = changes => signatureSchema.safeParse({ ...signature, ...changes }).success;
     assert.ok(accepts({}) && accepts({ sortAnswer: true }) && accepts({ params: [{ name: 'root', type: 'TreeNode' }], returns: 'string[][]' }));
     for(const wrong of [
-        { name: 'TwoSum' }, { name: 'two_sum' }, { name: 'delete' }, { name: 'lambda' }, { name: 'require' }, { name: 'main' }, { name: 'nums' }, { params: [] },
+        { name: 'TwoSum' }, { name: 'two_sum' }, { name: 'delete' }, { name: 'lambda' }, { name: 'require' }, { name: 'main' }, { name: 'sort' }, { name: 'nums' }, { params: [] },
         { params: [{ name: 'a', type: 'int' }, { name: 'a', type: 'int' }] }, { params: [{ name: 'a', type: 'float' }] }, { returns: 'int[][][]' },
         { returns: 'double[]', sortAnswer: true }
     ]) assert.ok(!accepts(wrong), JSON.stringify(wrong));

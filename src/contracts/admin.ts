@@ -28,13 +28,15 @@ export const SORTABLE_TYPES: readonly ValueType[] = ['int[]', 'long[]', 'string[
 
 /** Words that mean something in one of the languages, or that the code around the solution needs */
 const TAKEN = new Set(`
-abstract alignas alignof and any arguments as asm assert async auto await bool boolean break byte case catch char class concept const
-constexpr continue debugger declare def default del delete do double elif else enum eval except explicit export exports extends extern
-false final finally float for friend from function global goto if implements import in inline instanceof int interface is lambda let
-linux long main module mutable namespace native new noexcept nonlocal not null nullptr number operator or package pass private process protected
-public raise register require requires restrict return returnColumnSizes returnSize self short signed sizeof static string struct super switch symbol synchronized template
+abstract alignas alignof and any arguments as asm assert async auto await bool boolean break byte case catch chan char class concept const
+constexpr continue debugger declare def default defer del delete do double elif else enum eval except explicit export exports extends extern
+fallthrough false final finally float for friend from func function global go goto if implements import in inline instanceof int interface is lambda let
+linux long main map module mutable namespace native new nil noexcept nonlocal not null nullptr number operator or package pass private process protected
+public raise range register require requires restrict return returnColumnSizes returnSize select self short signed sizeof static string struct super switch symbol synchronized template
 this throw throws transient true try type typedef typeid typename typeof undefined union unix unsigned using var virtual void volatile
 while with xor yield`.trim().split(/\s+/));
+/** In Go, a function can't be named like a package, and would replace what is built in. Parameters may be. */
+const TAKEN_BY_GO = new Set('any append bits bufio byte bytes cap cmp copy errors fmt heap init len list make maps math max min os panic rand slices sort strconv strings unicode'.split(' '));
 const identifier = z.string().max(40).regex(/^[a-z][A-Za-z0-9]*$/, 'Names start with a small letter, and have only letters and digits')
     .refine(name => !TAKEN.has(name), 'This name has a meaning in one of the languages');
 
@@ -46,6 +48,7 @@ export const signatureSchema = z.object({
     /** For answers in any order. They are sorted before they are printed */
     sortAnswer: z.boolean().default(false)
 }).superRefine(({ name, params, returns, sortAnswer }, context) => {
+    if(TAKEN_BY_GO.has(name)) context.addIssue({ code: 'custom', path: ['name'], message: 'This name has a meaning in Go' });
     const names = [name, ...params.map(param => param.name)];
     if(new Set(names).size < names.length) context.addIssue({ code: 'custom', path: ['params'], message: 'Give everything a different name' });
     if(sortAnswer && !SORTABLE_TYPES.includes(returns)) {
