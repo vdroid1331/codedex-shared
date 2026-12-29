@@ -1,4 +1,4 @@
-export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO', 'SQL'] as const;
+export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO', 'SQL', 'MYSQL', 'PANDAS'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /**
@@ -13,14 +13,28 @@ export const LANGUAGE_INFO: Record<Language, { name: string, monaco: string, ace
     TYPESCRIPT: { name: 'TypeScript', monaco: 'typescript', ace: 'typescript', timeFactor: 2 },
     C: { name: 'C', monaco: 'c', ace: 'c_cpp', timeFactor: 1 },
     GO: { name: 'Go', monaco: 'go', ace: 'golang', timeFactor: 1 },
-    SQL: { name: 'PostgreSQL', monaco: 'pgsql', ace: 'pgsql', timeFactor: 2 } // its time includes making the tables
+    SQL: { name: 'PostgreSQL', monaco: 'pgsql', ace: 'pgsql', timeFactor: 2 }, // its time includes making the tables
+    MYSQL: { name: 'MySQL', monaco: 'mysql', ace: 'mysql', timeFactor: 2 },
+    PANDAS: { name: 'Pandas', monaco: 'python', ace: 'python', timeFactor: 2 }
 };
 
 /**
- * Those that a method can be written in. In SQL, there is a query instead: the input of a test makes
- * the tables, and the output is what the query finds, as CSV.
+ * Those for problems about tables. The input of a test is SQL that makes the tables, and the output
+ * is the table that was found, as CSV. A solution is a query, or in Pandas, a function that takes
+ * the tables by their names.
  */
-export const METHOD_LANGUAGES = LANGUAGES.filter(language => language !== 'SQL');
+export const TABLE_LANGUAGES = ['SQL', 'MYSQL', 'PANDAS'] as const satisfies readonly Language[];
+export const isTableLanguage = (language: Language): boolean => (TABLE_LANGUAGES as readonly Language[]).includes(language);
+
+/** Those that a method can be written in. */
+export const METHOD_LANGUAGES = LANGUAGES.filter(language => !isTableLanguage(language));
+
+/** What users start with in problems about tables. There is no code around it. */
+export const TABLE_STUBS: Record<(typeof TABLE_LANGUAGES)[number], string> = {
+    SQL: '-- Write your query here\n',
+    MYSQL: '-- Write your query here\n',
+    PANDAS: 'import pandas as pd\n\n# The parameters are the tables that you need, by their names\ndef solve(my_table: pd.DataFrame) -> pd.DataFrame:\n    # Write your code here\n    pass\n'
+};
 
 /** CE is a compile error, IE means the judge itself failed. */
 export const VERDICTS = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'IE'] as const;
