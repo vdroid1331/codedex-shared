@@ -1,4 +1,4 @@
-export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C'] as const;
+export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /**
@@ -11,7 +11,8 @@ export const LANGUAGE_INFO: Record<Language, { name: string, monaco: string, ace
     PYTHON: { name: 'Python', monaco: 'python', ace: 'python', timeFactor: 2 }, // interpreted
     JAVASCRIPT: { name: 'JavaScript', monaco: 'javascript', ace: 'javascript', timeFactor: 2 },
     TYPESCRIPT: { name: 'TypeScript', monaco: 'typescript', ace: 'typescript', timeFactor: 2 },
-    C: { name: 'C', monaco: 'c', ace: 'c_cpp', timeFactor: 1 }
+    C: { name: 'C', monaco: 'c', ace: 'c_cpp', timeFactor: 1 },
+    GO: { name: 'Go', monaco: 'go', ace: 'golang', timeFactor: 1 }
 };
 
 /** CE is a compile error, IE means the judge itself failed. */
