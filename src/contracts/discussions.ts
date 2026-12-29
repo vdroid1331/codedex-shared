@@ -7,6 +7,16 @@ import { type ListedProblem } from './practice.js';
 /** Questions and solutions belong to a problem, general posts don't. */
 export const POST_KINDS = ['general', 'question', 'solution'] as const;
 export type PostKind = (typeof POST_KINDS)[number];
+/** What the comments right below a problem belong to. Each problem has one, which nobody wrote and no list shows. */
+export const THREAD = 'thread';
+/** What a general post is about. */
+export const POST_TOPICS = ['general', 'interview', 'compensation', 'career', 'study', 'feedback'] as const;
+export type PostTopic = (typeof POST_TOPICS)[number];
+/** These say which company and job they are about. */
+export const JOB_TOPICS: readonly PostTopic[] = ['interview', 'compensation'];
+export const INTERVIEW_RESULTS = ['offer', 'rejected', 'waiting'] as const;
+export type InterviewResult = (typeof INTERVIEW_RESULTS)[number];
+export const PAY_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'SGD', 'JPY'] as const;
 export const POST_SORTS = ['active', 'new', 'top'] as const;
 export type PostSort = (typeof POST_SORTS)[number];
 export const COMMENT_SORTS = ['top', 'new'] as const;
@@ -14,23 +24,62 @@ export type CommentSort = (typeof COMMENT_SORTS)[number];
 
 export const MAX_POST_LENGTH = 20000;
 export const MAX_COMMENT_LENGTH = 5000;
+export const MAX_POST_TAGS = 5;
 
 const objectId = z.string().regex(/^[0-9a-f]{24}$/);
 const text = (max: number) => z.string().max(max, `Use at most ${max} characters`).refine(value => value.trim(), 'Write something');
+
+const amount = z.number().int().min(0).max(1e10);
+export const paySchema = z.object({ currency: z.enum(PAY_CURRENCIES), base: amount.min(1, 'Write the base salary'), bonus: amount.default(0), stock: amount.default(0) });
+/** For a whole year, in whole units of the currency. */
+export type Pay = z.infer<typeof paySchema>;
+export const totalPay = ({ base, bonus, stock }: Pay) => base + bonus + stock;
+
+export const jobSchema = z.object({
+    company: z.string().trim().min(1, 'Write the company').max(60),
+    role: z.string().trim().min(1, 'Write the role').max(80),
+    location: z.string().trim().max(60).optional(),
+    /** In years */
+    experience: z.number().min(0).max(60).optional(),
+    /** Of an interview */
+    result: z.enum(INTERVIEW_RESULTS).optional(),
+    /** Only for compensation, and always there */
+    pay: paySchema.optional()
+});
+export type Job = z.infer<typeof jobSchema>;
+/** Whether a post about this has to have such a job. */
+export const fitsTopic = (topic: PostTopic | undefined, job: Job | undefined) =>
+    topic && JOB_TOPICS.includes(topic)
+        ? job !== undefined && (topic === 'compensation') === (job.pay !== undefined) && (topic === 'interview' || job.result === undefined)
+        : job === undefined;
+
+/** Small letters, so that "DP" and "dp" are the same. */
+const tag = z.string().trim().toLowerCase().min(1).max(30);
 
 const postFields = {
     title: z.string().trim().min(1, 'Write a title').max(150),
     /** Markdown */
     body: text(MAX_POST_LENGTH),
     /** Of a solution */
-    language: z.enum(LANGUAGES).optional()
+    language: z.enum(LANGUAGES).optional(),
+    tags: z.array(tag).max(MAX_POST_TAGS, `Use at most ${MAX_POST_TAGS} tags`).transform(tags => [...new Set(tags)]).default([]),
+    job: jobSchema.optional()
 };
 /** Bodies of the requests below /api/v1/posts and /api/v1/comments */
-export const createPostSchema = z.object({ kind: z.enum(POST_KINDS), problemId: objectId.optional(), ...postFields })
-    .refine(({ kind, problemId }) => (kind === 'general') === (problemId === undefined), 'Questions and solutions need a problem, and general posts have none');
-export type CreatePost = z.infer<typeof createPostSchema>;
+export const createPostSchema = z.object({
+    kind: z.enum(POST_KINDS), problemId: objectId.optional(),
+    /** Of a general post, "general" if it is missing */
+    topic: z.enum(POST_TOPICS).optional(),
+    /** Others don't see who wrote it. Moderators do, if it is reported */
+    isAnonymous: z.boolean().default(false),
+    ...postFields
+})
+    .refine(({ kind, problemId }) => (kind === 'general') === (problemId === undefined), 'Questions and solutions need a problem, and general posts have none')
+    .refine(({ kind, topic }) => kind === 'general' || topic === undefined, 'Only general posts have a topic')
+    .refine(({ topic, job }) => fitsTopic(topic, job), 'This needs the company and role, and for compensation the pay');
+export type CreatePost = z.input<typeof createPostSchema>;
 export const savePostSchema = z.object(postFields);
-export type SavePost = z.infer<typeof savePostSchema>;
+export type SavePost = z.input<typeof savePostSchema>;
 export const saveCommentSchema = z.object({ body: text(MAX_COMMENT_LENGTH) });
 /** With `parentId`, a reply. A reply to a reply goes below the same comment */
 export const createCommentSchema = saveCommentSchema.extend({ parentId: objectId.optional() });
@@ -49,12 +98,22 @@ type Written = {
     isHidden: boolean;
 };
 export type PostSummary = Written & {
-    kind: PostKind; title: string; language?: Language; commentCount: number;
+    kind: PostKind | typeof THREAD; title: string; language?: Language; commentCount: number;
+    /** Of general posts */
+    topic?: PostTopic;
+    tags: string[];
+    job?: Job;
+    /** Then `authorId` is empty, except for the author */
+    isAnonymous: boolean;
+    /** How the text begins, without Markdown */
+    excerpt: string;
     /** When it was posted or last commented on */
     activeAt: string;
     problem?: ListedProblem;
 };
 export type Post = PostSummary & { body: string };
+/** Those that posts are about, with how many. */
+export type PostCompany = { name: string; count: number };
 /** The text is empty if it was deleted, or hidden from this user. Such comments stay for their replies. */
 export type Comment = Written & { postId: string; parentId?: string; body: string; replyCount: number; isDeleted: boolean };
 

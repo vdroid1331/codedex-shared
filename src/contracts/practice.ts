@@ -49,6 +49,11 @@ export const MIN_RANKED_USERS = 5;
 
 export type ListedProblem = { _id: string; slug?: string; title: string; difficulty: Difficulty; progress?: ProblemProgress };
 
+/** How many submissions of each problem were accepted, by the id of the problem. Those without any are missing. */
+export type Acceptance = Record<string, { accepted: number; total: number }>;
+/** With how many problems it has. */
+export type TagCount = { name: string; count: number };
+
 /** The same problem for everyone, from midnight to midnight UTC. */
 export type DailyProblem = { date: string; endsAt: string; problem: ListedProblem };
 
