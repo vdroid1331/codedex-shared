@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { aiFeedbackSchema, askAISchema, draftSchema, findAISchema, saveSettingsSchema, siteSettingsSchema, DEFAULT_SETTINGS } = require('../dist/cjs/contracts/index.js');
+const { aiFeedbackSchema, askAISchema, draftSchema, findAISchema, rubricSchema, saveSettingsSchema, siteSettingsSchema, DEFAULT_SETTINGS } = require('../dist/cjs/contracts/index.js');
 
 const ID = '6'.repeat(24);
 
@@ -23,6 +23,18 @@ test('what admins ask', () => {
     }
     assert.deepStrictEqual(findAISchema.parse({ problemId: ID }), { problemId: ID, kind: 'hints' });
     assert.ok(!findAISchema.safeParse({ kind: 'tests' }).success);
+});
+
+test('an interview has messages with code, and feedback at the end', () => {
+    const message = { kind: 'interview', interviewId: ID, problemId: ID, language: 'GO', code: '', text: ' Hi ' };
+    assert.strictEqual(askAISchema.parse(message).text, 'Hi');
+    for(const wrong of [{ text: '  ' }, { text: 'x'.repeat(1001) }, { interviewId: undefined }]) assert.ok(!askAISchema.safeParse({ ...message, ...wrong }).success);
+    assert.deepStrictEqual(findAISchema.parse({ interviewId: ID }), { interviewId: ID, kind: 'rubric' });
+
+    const area = { score: 3, comment: 'Fine.' };
+    const rubric = { summary: 'Good.', understanding: area, problemSolving: area, coding: { score: null, comment: 'No code.' }, communication: area, strengths: [], improvements: ['Test more.'] };
+    assert.ok(rubricSchema.safeParse(rubric).success);
+    for(const score of [0, 6, 2.5]) assert.ok(!rubricSchema.safeParse({ ...rubric, coding: { ...area, score } }).success);
 });
 
 test('a draft has a method that works in every language, and at least one test', () => {

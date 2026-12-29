@@ -6,13 +6,20 @@ import { DIFFICULTIES, LANGUAGES } from './constants.js';
 
 /**
  * For users: why a submission failed, three hints for a problem, and a review of accepted code.
+ * In interviews: an interviewer who asks questions, and feedback at the end.
  * For the admin panel: ideas for tests, a draft of a problem, and what two similar solutions have in common.
  */
-export const AI_KINDS = ['explain', 'hints', 'review', 'tests', 'draft', 'match'] as const;
+export const AI_KINDS = ['explain', 'hints', 'review', 'interview', 'rubric', 'tests', 'draft', 'match'] as const;
 export type AIKind = (typeof AI_KINDS)[number];
 
 /** Longer code is refused, because everyone shares a small free limit. */
 export const MAX_AI_CODE_LENGTH = 20000;
+
+/** To the interviewer, in one interview. All of them together count as one request of the day. */
+export const MAX_INTERVIEW_MESSAGES = 12;
+export const MAX_INTERVIEW_MESSAGE_LENGTH = 1000;
+/** Always the same, so it costs nothing. */
+export const INTERVIEW_OPENER = 'Hi! Take a moment to read the problem. Then tell me in your own words what it asks for, and how you would start.';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/);
 
@@ -21,6 +28,11 @@ export const askAISchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('explain'), submissionId: id }),
     z.object({ kind: z.literal('review'), submissionId: id }),
     z.object({ kind: z.literal('hints'), problemId: id, language: z.enum(LANGUAGES), code: z.string().max(MAX_AI_CODE_LENGTH) }),
+    z.object({
+        kind: z.literal('interview'), interviewId: id, problemId: id, language: z.enum(LANGUAGES), code: z.string().max(MAX_AI_CODE_LENGTH),
+        text: z.string().trim().min(1, 'Write something first').max(MAX_INTERVIEW_MESSAGE_LENGTH)
+    }),
+    z.object({ kind: z.literal('rubric'), interviewId: id }),
     z.object({ kind: z.literal('tests'), problemId: id }),
     z.object({ kind: z.literal('draft'), topic: z.string().trim().min(3, 'Say what it is about').max(500), difficulty: z.enum(DIFFICULTIES) }),
     z.object({ kind: z.literal('match'), contestId: id, matchId: id })
@@ -31,6 +43,7 @@ export type AskAI = z.infer<typeof askAISchema>;
 export const findAISchema = z.union([
     z.object({ submissionId: id }),
     z.object({ matchId: id }),
+    z.object({ interviewId: id, kind: z.literal('rubric').default('rubric') }),
     z.object({ problemId: id, kind: z.enum(['hints', 'tests']).default('hints') }),
     z.object({ kind: z.literal('draft') })
 ]);
@@ -64,6 +77,23 @@ export const reviewSchema = z.object({
 });
 export type Review = z.infer<typeof reviewSchema>;
 
+/** What the interviewer says next. */
+export const interviewReplySchema = z.object({ reply: z.string().min(1) });
+export type InterviewReply = z.infer<typeof interviewReplySchema>;
+
+export const RUBRIC_AREAS = ['understanding', 'problemSolving', 'coding', 'communication'] as const;
+export type RubricArea = (typeof RUBRIC_AREAS)[number];
+/** From 1 to 5. Null if nothing in the interview shows it */
+const areaSchema = z.object({ score: z.number().int().min(1).max(5).nullable(), comment: z.string().min(1) });
+/** Feedback after an interview. It has nothing to do with the score, which comes from the tests. */
+export const rubricSchema = z.object({
+    summary: z.string().min(1),
+    understanding: areaSchema, problemSolving: areaSchema, coding: areaSchema, communication: areaSchema,
+    strengths: z.array(z.string().min(1)).max(5),
+    improvements: z.array(z.string().min(1)).max(5)
+});
+export type Rubric = z.infer<typeof rubricSchema>;
+
 /** Only inputs: the expected outputs always come from the reference solution. */
 export const testIdeasSchema = z.object({ tests: z.array(testGeneratorSchema).min(1).max(MAX_GENERATORS) });
 export type TestIdeas = z.infer<typeof testIdeasSchema>;
@@ -88,7 +118,8 @@ const base = {
     status: z.enum(['PENDING', 'DONE', 'FAILED']),
     submissionId: z.string().optional(),
     matchId: z.string().optional(),
-    /** Missing for drafts */
+    interviewId: z.string().optional(),
+    /** Missing for drafts and the feedback on an interview */
     problemId: z.string().optional(),
     createdAt: z.string(),
     /** Why there is none, if it FAILED */
@@ -101,11 +132,21 @@ export const aiFeedbackSchema = z.discriminatedUnion('kind', [
     z.object({ ...base, kind: z.literal('explain'), content: explanationSchema.optional() }),
     z.object({ ...base, kind: z.literal('hints'), content: hintsSchema.optional() }),
     z.object({ ...base, kind: z.literal('review'), content: reviewSchema.optional() }),
+    /** `text` is what the user said */
+    z.object({ ...base, kind: z.literal('interview'), text: z.string(), content: interviewReplySchema.optional() }),
+    z.object({ ...base, kind: z.literal('rubric'), content: rubricSchema.optional() }),
     z.object({ ...base, kind: z.literal('tests'), content: testIdeasSchema.optional() }),
     z.object({ ...base, kind: z.literal('draft'), content: draftSchema.optional() }),
     z.object({ ...base, kind: z.literal('match'), content: matchSummarySchema.optional() })
 ]);
 export type AIFeedback = z.infer<typeof aiFeedbackSchema>;
+
+/** Answer of GET /api/v1/ai/interviews/:id: what was said, oldest first, about all of its problems. */
+export type InterviewChat = {
+    messages: Extract<AIFeedback, { kind: 'interview' }>[];
+    /** How many more the user can send */
+    left: number;
+};
 
 /** Whether a user can ask right now. */
 export type AIAllowance = {
@@ -145,6 +186,24 @@ export const helpSchema = z.object({
     }).optional()
 });
 export type Help = z.infer<typeof helpSchema>;
+
+/** Answer of the submission service: how an interview goes, for the interviewer. */
+export const interviewSourceSchema = z.object({
+    minutes: z.number(),
+    isRunning: z.boolean(),
+    /** Since the start, up to its end */
+    secondsUsed: z.number(),
+    /** Submissions without a verdict */
+    waiting: z.number(),
+    problems: z.array(z.object({
+        problemId: z.string(), tries: z.number(),
+        /** Seconds after the start. Missing if it was not solved */
+        solvedAt: z.number().optional(),
+        /** Of the accepted submission, or else of the best one. Missing without any */
+        best: z.object({ language: z.enum(LANGUAGES), code: z.string(), status: z.string(), passed: z.number().optional(), total: z.number().optional() }).optional()
+    }))
+});
+export type InterviewSource = z.infer<typeof interviewSourceSchema>;
 
 /** Answer of the problem service: the newest version of a problem, which may be a secret. */
 export const problemSourceSchema = z.object({
