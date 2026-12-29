@@ -22,6 +22,8 @@ export const revocationKeys = {
 
 export type AuthUser = {
     id: string;
+    /** Missing in tokens from before version 1.5 */
+    username?: string;
     sessionId: string;
     permissions: readonly string[];
     /** When the token runs out, in milliseconds since 1970 */
@@ -52,7 +54,7 @@ export function createAuthenticator({ keys, redis }: AuthenticatorOptions): Auth
         if(!token) throw new UnauthorizedError('Please log in');
 
         const payload = await verify(token, getKey);
-        const { sub, sid, ver, permissions, exp } = payload;
+        const { sub, sid, ver, name, permissions, exp } = payload;
         if(typeof sub !== 'string' || typeof sid !== 'string' || typeof ver !== 'number' || !Array.isArray(permissions)) {
             throw new UnauthorizedError('Please log in');
         }
@@ -61,7 +63,7 @@ export function createAuthenticator({ keys, redis }: AuthenticatorOptions): Auth
         if(ended !== null || (minVersion !== null && ver < Number(minVersion))) {
             throw new UnauthorizedError('Please log in again');
         }
-        return { id: sub, sessionId: sid, permissions: permissions as string[], expiresAt: exp! * 1000 };
+        return { id: sub, ...(typeof name === 'string' && { username: name }), sessionId: sid, permissions: permissions as string[], expiresAt: exp! * 1000 };
     };
 }
 

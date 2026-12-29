@@ -4,19 +4,19 @@ What the [CodeDex](https://github.com/vdroid1331/codedex-infra) services have in
 
 | Import | Contents | Used by |
 |---|---|---|
-| `codedex-shared/contracts` | Languages, verdicts, queue and event names, permissions, and Zod schemas of forms, of the admin panel and of everything services send each other | Services and frontend |
+| `codedex-shared/contracts` | Languages, verdicts, queue and event names, permissions, badges, and Zod schemas of forms, of the admin panel and of everything services send each other | Services and frontend |
 | `codedex-shared/server` | Environment checks, JSON logger with request ids, errors, health checks, Express middleware, checks of access tokens and service tokens, the audit log, the site settings and how driver code goes around a solution | Services only |
 
 ## Install
 
-    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.4.0/codedex-shared-1.4.0.tgz
+    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.5.0/codedex-shared-1.5.0.tgz
 
 ## Who may do what
 
     const authenticate = createAuthenticator({ keys: `${AUTH_SERVICE_URL}/.well-known/jwks.json`, redis });
     router.post('/', requirePermissions(authenticate, 'problem:create'), addProblem); // sets req.user
 
-It refuses tokens that are wrong, expired or were taken back. If Redis can't tell, it refuses all of them.
+`req.user` has the `id`, the `username` and the `permissions`. It refuses tokens that are wrong, expired or were taken back. If Redis can't tell, it refuses all of them.
 
 Between services, `serviceTokenHeader` makes a token for one minute and one service, and `requireServiceToken` checks it. Both use `INTERNAL_API_KEY`, which itself is never sent.
 
