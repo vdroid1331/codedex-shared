@@ -11,7 +11,9 @@ export const PERMISSIONS = [
     'user:suspend', 'role:assign',
     'queue:manage', 'audit:read', 'settings:manage',
     /** Also for every user who has paid for it, see billing.ts */
-    'premium:use'
+    'premium:use',
+    /** Send code to an AI model for feedback */
+    'ai:use'
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

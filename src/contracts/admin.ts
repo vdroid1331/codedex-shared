@@ -191,12 +191,14 @@ export const siteSettingsSchema = z.object({
     registration: z.boolean(),
     submissions: z.boolean(),
     runs: z.boolean(),
+    /** Feedback from an AI model. Settings from before version 1.12 don't have it */
+    ai: z.boolean().default(true),
     /** Those the judge takes */
     languages: z.array(z.enum(LANGUAGES))
 });
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 export const DEFAULT_SETTINGS: SiteSettings = {
-    announcement: '', maintenance: false, registration: true, submissions: true, runs: true, languages: [...LANGUAGES]
+    announcement: '', maintenance: false, registration: true, submissions: true, runs: true, ai: true, languages: [...LANGUAGES]
 };
 /** Languages belong to the judge, so they have a permission and a request of their own. */
 export const saveSettingsSchema = siteSettingsSchema.omit({ languages: true });
