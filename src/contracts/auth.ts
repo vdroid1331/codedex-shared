@@ -7,7 +7,7 @@ import { z } from 'zod';
 export const PERMISSIONS = [
     'submission:create', 'submission:read:own', 'submission:read:any', 'submission:rejudge',
     'problem:create', 'problem:update:own', 'problem:update:any', 'problem:publish', 'problem:archive',
-    'discussion:moderate',
+    'discussion:moderate', 'contest:manage',
     'user:suspend', 'role:assign',
     'queue:manage', 'audit:read', 'settings:manage'
 ] as const;

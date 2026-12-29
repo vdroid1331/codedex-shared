@@ -4,8 +4,11 @@ import { z } from 'zod';
 import { DIFFICULTIES, type Language, LANGUAGES, MAX_CODE_LENGTH, type SubmissionStatus, type Verdict, VERDICTS } from './constants.js';
 import { checkerSchema, limitsSchema, solutionPositionSchema, testCaseSchema } from './schemas.js';
 
-/** Only published problems are in the list for users. Archived ones can still be read, because submissions refer to them. */
-export const PROBLEM_STATUSES = ['draft', 'review', 'published', 'archived'] as const;
+/**
+ * Only published problems are in the list for users. Archived ones can still be read, because submissions refer to them.
+ * Reserved ones are ready, but only seen in contests. They are published when their contest ends.
+ */
+export const PROBLEM_STATUSES = ['draft', 'review', 'reserved', 'published', 'archived'] as const;
 export type ProblemStatus = (typeof PROBLEM_STATUSES)[number];
 
 const code = z.string().max(MAX_CODE_LENGTH);
