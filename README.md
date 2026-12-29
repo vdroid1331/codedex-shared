@@ -4,12 +4,12 @@ What the [CodeDex](https://github.com/vdroid1331/codedex-infra) services have in
 
 | Import | Contents | Used by |
 |---|---|---|
-| `codedex-shared/contracts` | Languages, verdicts, queue and event names, permissions, and Zod schemas of forms and of everything services send each other | Services and frontend |
-| `codedex-shared/server` | Environment checks, JSON logger with request ids, errors, health checks, Express middleware, and checks of access tokens and service tokens | Services only |
+| `codedex-shared/contracts` | Languages, verdicts, queue and event names, permissions, and Zod schemas of forms, of the admin panel and of everything services send each other | Services and frontend |
+| `codedex-shared/server` | Environment checks, JSON logger with request ids, errors, health checks, Express middleware, checks of access tokens and service tokens, the audit log, the site settings and how driver code goes around a solution | Services only |
 
 ## Install
 
-    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.3.0/codedex-shared-1.3.0.tgz
+    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.4.0/codedex-shared-1.4.0.tgz
 
 ## Who may do what
 
@@ -19,6 +19,11 @@ What the [CodeDex](https://github.com/vdroid1331/codedex-infra) services have in
 It refuses tokens that are wrong, expired or were taken back. If Redis can't tell, it refuses all of them.
 
 Between services, `serviceTokenHeader` makes a token for one minute and one service, and `requireServiceToken` checks it. Both use `INTERNAL_API_KEY`, which itself is never sent.
+
+## What admins do
+
+- `createAuditor` sends an entry to the auth service **before** a change. If that fails, the change must not happen.
+- `createSettingsReader` reads the site settings from Redis, and `checkOpen` refuses what is turned off or closed for maintenance.
 
 ## Change a contract
 

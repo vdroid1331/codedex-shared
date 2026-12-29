@@ -74,6 +74,8 @@ export const submissionJobSchema = z.object({
     problemVersion: z.string().optional(),
     /** Instead of problemId, in jobs from before version 1.1 */
     testCases: z.array(testCaseSchema).min(1).optional(),
+    /** Set if it had a verdict already. The old one counts until the new one is there */
+    rejudgeId: z.string().optional(),
     /** Of the request that created the submission, to follow it through the logs */
     requestId: z.string().optional()
 }).refine(job => job.problemId || job.testCases, 'Either problemId or testCases is needed');
@@ -104,6 +106,8 @@ export const evaluationJobSchema = z.object({
     /** Slowest test, including the overhead of starting the process */
     timeMs: z.number().min(0),
     message: z.string(),
+    /** From the submission job */
+    rejudgeId: z.string().optional(),
     requestId: z.string().optional()
 });
 export type EvaluationJobData = z.infer<typeof evaluationJobSchema>;
@@ -132,7 +136,12 @@ export const submissionSummarySchema = submissionResultSchema.omit({ message: tr
 export type SubmissionSummary = z.infer<typeof submissionSummarySchema>;
 
 /** Answer to GET /api/v1/submissions/:id */
-export const submissionDetailsSchema = submissionResultSchema.extend({ createdAt: z.string(), code: z.string() });
+export const submissionDetailsSchema = submissionResultSchema.extend({
+    createdAt: z.string(),
+    code: z.string(),
+    /** Only for those who may see everyone's */
+    userId: z.string().optional()
+});
 export type SubmissionDetails = z.infer<typeof submissionDetailsSchema>;
 
 /** How far a user got with a problem. `todo` are those they never submitted. */

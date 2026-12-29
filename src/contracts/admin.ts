@@ -1,0 +1,198 @@
+// What the admin panel and the services behind it send each other.
+import { z } from 'zod';
+
+import { DIFFICULTIES, type Language, LANGUAGES, MAX_CODE_LENGTH, type SubmissionStatus, type Verdict, VERDICTS } from './constants.js';
+import { checkerSchema, limitsSchema, solutionPositionSchema, testCaseSchema } from './schemas.js';
+
+/** Only published problems are in the list for users. Archived ones can still be read, because submissions refer to them. */
+export const PROBLEM_STATUSES = ['draft', 'review', 'published', 'archived'] as const;
+export type ProblemStatus = (typeof PROBLEM_STATUSES)[number];
+
+const code = z.string().max(MAX_CODE_LENGTH);
+const uniqueLanguages = (items: { language: Language }[]) => new Set(items.map(({ language }) => language)).size === items.length;
+
+/** Everything a setter writes about a problem, except its tests. */
+export const problemContentSchema = z.object({
+    title: z.string().trim().min(1, 'Write a title').max(200),
+    /** The other two would be taken for routes */
+    slug: z.string().max(200).regex(/^(?!(?:tags|ping)$)[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use small letters, digits and single dashes'),
+    difficulty: z.enum(DIFFICULTIES),
+    tags: z.array(z.string().trim().min(1).max(50)).max(20),
+    description: z.string().max(100000).refine(text => text.trim(), 'Write a statement'),
+    editorial: z.string().max(100000).default(''),
+    checker: checkerSchema.default({ type: 'exact' }),
+    limits: limitsSchema.default({}),
+    /** The code around the solution, and what users start with */
+    codeStubs: z.array(z.object({
+        language: z.enum(LANGUAGES), startSnippet: code.default(''), userSnippet: code.default(''), endSnippet: code.default('')
+    })).refine(uniqueLanguages, 'Each language can only be there once'),
+    /** Reference solutions. Users never see them */
+    solutions: z.array(z.object({ language: z.enum(LANGUAGES), code: code.min(1) })).refine(uniqueLanguages, 'Each language can only be there once')
+});
+export type ProblemContent = z.infer<typeof problemContentSchema>;
+
+/** The version that was open while editing. If there is a newer one by now, the change is refused. */
+const baseVersion = z.number().int().min(1);
+
+/** Bodies of the requests below /api/v1/admin/problems */
+export const createProblemSchema = z.object({ title: problemContentSchema.shape.title });
+export const saveProblemSchema = z.object({ baseVersion, content: problemContentSchema });
+export const saveTestSchema = z.object({ baseVersion, test: testCaseSchema });
+export const moveTestSchema = z.object({ baseVersion, to: z.number().int().min(0) });
+export const restoreVersionSchema = z.object({ baseVersion, version: z.number().int().min(1) });
+export const changeStatusSchema = z.object({ baseVersion, status: z.enum(PROBLEM_STATUSES) });
+export const generateOutputsSchema = z.object({ baseVersion, language: z.enum(LANGUAGES) });
+
+/** Bytes of all tests of a problem together. MongoDB can't keep more than 16 MB in one place. */
+export const MAX_TESTS_BYTES = 10 * 1024 * 1024;
+export const MAX_TESTS = 500;
+
+/** Reference solutions, from the problem service to the evaluator. */
+export const VALIDATION_QUEUE = 'ValidationQueue';
+export const VALIDATION_JOB = 'ValidationJob';
+
+export const VALIDATION_KINDS = ['check', 'outputs'] as const;
+export type ValidationKind = (typeof VALIDATION_KINDS)[number];
+
+/** A job in VALIDATION_QUEUE. The evaluator fetches the rest, and sends the result back over REST. */
+export const validationJobSchema = z.object({
+    validationId: z.string().min(1),
+    problemId: z.string().min(1),
+    version: z.number().int().min(1),
+    language: z.enum(LANGUAGES),
+    /** `outputs` runs the solution to get the expected outputs, instead of checking them */
+    kind: z.enum(VALIDATION_KINDS),
+    requestId: z.string().optional()
+});
+export type ValidationJobData = z.infer<typeof validationJobSchema>;
+
+/** What the evaluator needs to run a reference solution. */
+export const validationDataSchema = z.object({
+    code: z.string(),
+    solutionPosition: solutionPositionSchema,
+    testCases: z.array(testCaseSchema),
+    checker: checkerSchema,
+    limits: limitsSchema
+});
+export type ValidationData = z.infer<typeof validationDataSchema>;
+
+export const validationResultSchema = z.object({
+    validationId: z.string().min(1),
+    language: z.enum(LANGUAGES),
+    kind: z.enum(VALIDATION_KINDS),
+    verdict: z.enum(VERDICTS),
+    passed: z.number().int().min(0),
+    total: z.number().int().min(0),
+    timeMs: z.number().min(0),
+    message: z.string(),
+    /** One for each test, if that was asked for and nothing went wrong */
+    outputs: z.array(z.string()).optional()
+});
+export type ValidationResult = z.infer<typeof validationResultSchema>;
+
+/** How far the reference solutions of a version got. Languages without a verdict are still running. */
+export type ProblemValidation = {
+    id: string;
+    kind: ValidationKind;
+    startedAt: string;
+    results: { language: Language; verdict?: Verdict; passed?: number; total?: number; timeMs?: number; message?: string }[];
+};
+
+export type AdminProblemSummary = {
+    id: string; title: string; slug?: string; difficulty: string; status: ProblemStatus; authorId?: string; updatedAt?: string;
+    /** Users don't see the latest version yet */
+    hasChanges: boolean;
+};
+export type AdminProblem = {
+    id: string; status: ProblemStatus; authorId?: string; version: number; publishedVersion?: number;
+    content: ProblemContent;
+    tests: { count: number; samples: number; bytes: number };
+    validation?: ProblemValidation;
+    /** What has to be done before this version can be published. Empty if nothing */
+    missing: string[];
+};
+/** Texts are cut off after 300 characters in lists. */
+export type AdminTest = { index: number; input: string; output: string; inputLength: number; outputLength: number; isSample: boolean };
+export type ProblemVersion = { version: number; actorId: string; action: string; createdAt: string; isPublished: boolean };
+/** `hash` changes with the tests, which are too large to compare in the browser. */
+export type ProblemVersionDetails = { version: number; content: ProblemContent; tests: AdminProblem['tests'] & { hash: string } };
+
+/** Entries can only be added, by services before they change something. */
+export const auditEntrySchema = z.object({
+    actorId: z.string().min(1).max(100),
+    action: z.string().min(1).max(100),
+    /** Such as problem:660ecfa815eb22decb3f592c */
+    target: z.string().min(1).max(200),
+    before: z.unknown().optional(),
+    after: z.unknown().optional(),
+    ip: z.string().max(100).optional()
+});
+export type AuditEntry = z.infer<typeof auditEntrySchema>;
+export type AuditLogRow = AuditEntry & { id: string; at: string; actorName?: string };
+
+/** What users may do right now. */
+export const siteSettingsSchema = z.object({
+    /** Shown on every page. Empty for none */
+    announcement: z.string().trim().max(300),
+    /** Only admins can submit, run or sign up. Everyone can still read */
+    maintenance: z.boolean(),
+    registration: z.boolean(),
+    submissions: z.boolean(),
+    runs: z.boolean(),
+    /** Those the judge takes */
+    languages: z.array(z.enum(LANGUAGES))
+});
+export type SiteSettings = z.infer<typeof siteSettingsSchema>;
+export const DEFAULT_SETTINGS: SiteSettings = {
+    announcement: '', maintenance: false, registration: true, submissions: true, runs: true, languages: [...LANGUAGES]
+};
+/** Languages belong to the judge, so they have a permission and a request of their own. */
+export const saveSettingsSchema = siteSettingsSchema.omit({ languages: true });
+export const saveLanguagesSchema = siteSettingsSchema.pick({ languages: true });
+
+export type AdminUser = {
+    id: string; username: string; email: string; roles: string[]; createdAt: string; twoFactor: boolean;
+    suspension?: { reason: string; until?: string };
+};
+export type AdminUserDetails = AdminUser & { sessions: number; providers: string[] };
+
+/** Which submissions to judge again. At least the problem or one submission. */
+export const rejudgeSchema = z.object({
+    problemId: z.string().regex(/^[0-9a-f]{24}$/),
+    status: z.enum(VERDICTS).optional(),
+    language: z.enum(LANGUAGES).optional(),
+    /** The count that was shown. If more match by now, nothing happens */
+    expected: z.number().int().min(1)
+});
+export type Rejudge = z.infer<typeof rejudgeSchema>;
+export type RejudgeBatch = {
+    /** With `submissionId`, only that one is judged again */
+    id: string; problemId: string; submissionId?: string; status?: Verdict; language?: Language; actorId: string; createdAt: string;
+    total: number; done: number; changed: number; failed: number;
+};
+export type AdminSubmission = {
+    submissionId: string; userId: string; problemId: string; language: Language; status: SubmissionStatus;
+    passed?: number; total?: number; timeMs?: number; createdAt: string; isRejudging: boolean;
+};
+
+export type QueueInfo = { name: string; paused: boolean; waiting: number; active: number; delayed: number; failed: number };
+export type FailedJob = { id: string; name: string; error: string; attempts: number; failedAt?: string; data: string };
+
+/** Evaluators write this to Redis every few seconds, under WORKER_KEY and their name. The key runs out when they stop. */
+export const WORKER_KEY = 'judge:worker:';
+export const workerInfoSchema = z.object({
+    name: z.string(), startedAt: z.string(), concurrency: z.number(), active: z.number(), memoryMb: z.number(), docker: z.boolean()
+});
+export type WorkerInfo = z.infer<typeof workerInfoSchema>;
+
+export type AdminStats = {
+    /** The last 24 hours, oldest first, also those without submissions */
+    perHour: { hour: string; count: number }[];
+    /** Of the last 24 hours */
+    verdicts: Partial<Record<Verdict, number>>;
+    activeUsers: { day: number; week: number };
+    /** From submitting to the verdict, for 95 of 100 submissions. Missing without any */
+    p95Ms?: number;
+    /** Waiting for the judge right now */
+    waiting: number;
+};
