@@ -1,4 +1,4 @@
-export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO'] as const;
+export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO', 'SQL'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /**
@@ -12,8 +12,15 @@ export const LANGUAGE_INFO: Record<Language, { name: string, monaco: string, ace
     JAVASCRIPT: { name: 'JavaScript', monaco: 'javascript', ace: 'javascript', timeFactor: 2 },
     TYPESCRIPT: { name: 'TypeScript', monaco: 'typescript', ace: 'typescript', timeFactor: 2 },
     C: { name: 'C', monaco: 'c', ace: 'c_cpp', timeFactor: 1 },
-    GO: { name: 'Go', monaco: 'go', ace: 'golang', timeFactor: 1 }
+    GO: { name: 'Go', monaco: 'go', ace: 'golang', timeFactor: 1 },
+    SQL: { name: 'PostgreSQL', monaco: 'pgsql', ace: 'pgsql', timeFactor: 2 } // its time includes making the tables
 };
+
+/**
+ * Those that a method can be written in. In SQL, there is a query instead: the input of a test makes
+ * the tables, and the output is what the query finds, as CSV.
+ */
+export const METHOD_LANGUAGES = LANGUAGES.filter(language => language !== 'SQL');
 
 /** CE is a compile error, IE means the judge itself failed. */
 export const VERDICTS = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'IE'] as const;

@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 import { DIFFICULTIES, type Language, LANGUAGES, MAX_CODE_LENGTH, type SubmissionStatus, type Verdict, VERDICTS } from './constants.js';
+import { companySchema } from './interviews.js';
 import { checkerSchema, limitsSchema, solutionPositionSchema, testCaseSchema } from './schemas.js';
 
 /**
@@ -61,10 +62,12 @@ export const generateCodeSchema = z.object({ signature: signatureSchema });
 /** Everything a setter writes about a problem, except its tests. */
 export const problemContentSchema = z.object({
     title: z.string().trim().min(1, 'Write a title').max(200),
-    /** The other two would be taken for routes */
-    slug: z.string().max(200).regex(/^(?!(?:tags|ping)$)[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use small letters, digits and single dashes'),
+    /** The others would be taken for routes */
+    slug: z.string().max(200).regex(/^(?!(?:companies|ping|tags)$)[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use small letters, digits and single dashes'),
     difficulty: z.enum(DIFFICULTIES),
     tags: z.array(z.string().trim().min(1).max(50)).max(20),
+    /** Who asks it in interviews. Only shown to users with premium */
+    companies: z.array(companySchema).max(50).default([]),
     description: z.string().max(100000).refine(text => text.trim(), 'Write a statement'),
     editorial: z.string().max(100000).default(''),
     checker: checkerSchema.default({ type: 'exact' }),

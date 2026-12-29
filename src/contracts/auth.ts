@@ -9,7 +9,9 @@ export const PERMISSIONS = [
     'problem:create', 'problem:update:own', 'problem:update:any', 'problem:publish', 'problem:archive',
     'discussion:moderate', 'contest:manage',
     'user:suspend', 'role:assign',
-    'queue:manage', 'audit:read', 'settings:manage'
+    'queue:manage', 'audit:read', 'settings:manage',
+    /** Also for every user who has paid for it, see billing.ts */
+    'premium:use'
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -59,7 +61,9 @@ export const currentUserSchema = z.object({
     twoFactor: z.boolean(),
     /** A role of this user only works once two-factor login is on */
     needsTwoFactor: z.boolean(),
-    hasPassword: z.boolean()
+    hasPassword: z.boolean(),
+    /** Until when they have paid. It can be over. Missing for users who never did */
+    premiumUntil: z.string().optional()
 });
 export type CurrentUser = z.infer<typeof currentUserSchema>;
 
