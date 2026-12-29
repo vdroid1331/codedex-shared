@@ -25,11 +25,12 @@ export function createSettingsReader(redis: RedisGetter) {
     };
 }
 
-type Feature = 'registration' | 'submissions' | 'runs';
+type Feature = 'registration' | 'submissions' | 'runs' | 'ai';
 const CLOSED: Record<Feature, string> = {
     registration: 'New accounts can\'t be made right now',
     submissions: 'Submitting is turned off right now. Your code is still in your browser.',
-    runs: 'Running code is turned off right now. Your code is still in your browser.'
+    runs: 'Running code is turned off right now. Your code is still in your browser.',
+    ai: 'AI feedback is turned off right now'
 };
 
 /** Throws if this is turned off. Admins can still try things during maintenance. */

@@ -67,7 +67,9 @@ export const SOCKET_EVENTS = {
     /** Server to browser: a RunResult */
     runResult: 'runResult',
     /** Server to browser: a Notification */
-    notification: 'notification'
+    notification: 'notification',
+    /** Server to browser: an AIFeedback */
+    aiResult: 'aiResult'
 } as const;
 
 /** Carries a short-lived token when our services call each other. */
