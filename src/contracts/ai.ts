@@ -1,10 +1,14 @@
 // What the AI service and its users send each other. It explains and coaches, and never decides a verdict.
 import { z } from 'zod';
 
-import { LANGUAGES } from './constants.js';
+import { MAX_GENERATORS, problemDraftSchema, signatureSchema, testGeneratorSchema } from './admin.js';
+import { DIFFICULTIES, LANGUAGES } from './constants.js';
 
-/** Why a submission failed, three hints for a problem, and a review of accepted code. */
-export const AI_KINDS = ['explain', 'hints', 'review'] as const;
+/**
+ * For users: why a submission failed, three hints for a problem, and a review of accepted code.
+ * For the admin panel: ideas for tests, a draft of a problem, and what two similar solutions have in common.
+ */
+export const AI_KINDS = ['explain', 'hints', 'review', 'tests', 'draft', 'match'] as const;
 export type AIKind = (typeof AI_KINDS)[number];
 
 /** Longer code is refused, because everyone shares a small free limit. */
@@ -16,9 +20,21 @@ const id = z.string().regex(/^[0-9a-f]{24}$/);
 export const askAISchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('explain'), submissionId: id }),
     z.object({ kind: z.literal('review'), submissionId: id }),
-    z.object({ kind: z.literal('hints'), problemId: id, language: z.enum(LANGUAGES), code: z.string().max(MAX_AI_CODE_LENGTH) })
+    z.object({ kind: z.literal('hints'), problemId: id, language: z.enum(LANGUAGES), code: z.string().max(MAX_AI_CODE_LENGTH) }),
+    z.object({ kind: z.literal('tests'), problemId: id }),
+    z.object({ kind: z.literal('draft'), topic: z.string().trim().min(3, 'Say what it is about').max(500), difficulty: z.enum(DIFFICULTIES) }),
+    z.object({ kind: z.literal('match'), contestId: id, matchId: id })
 ]);
 export type AskAI = z.infer<typeof askAISchema>;
+
+/** Query of GET /api/v1/ai/feedback, which answers with the last one */
+export const findAISchema = z.union([
+    z.object({ submissionId: id }),
+    z.object({ matchId: id }),
+    z.object({ problemId: id, kind: z.enum(['hints', 'tests']).default('hints') }),
+    z.object({ kind: z.literal('draft') })
+]);
+export type FindAI = z.input<typeof findAISchema>;
 
 /** Counted from 1, in the code of the user. Null if it isn't about one line */
 const line = z.number().int().nullable();
@@ -48,11 +64,32 @@ export const reviewSchema = z.object({
 });
 export type Review = z.infer<typeof reviewSchema>;
 
+/** Only inputs: the expected outputs always come from the reference solution. */
+export const testIdeasSchema = z.object({ tests: z.array(testGeneratorSchema).min(1).max(MAX_GENERATORS) });
+export type TestIdeas = z.infer<typeof testIdeasSchema>;
+
+/** A person reads and changes it. It has to pass the same checks as any other problem before it is published. */
+export const draftSchema = problemDraftSchema.extend({ title: z.string().trim().min(1).max(200), ...testIdeasSchema.shape });
+export type Draft = z.infer<typeof draftSchema>;
+
+/** Helps a person to compare two solutions. It doesn't say whether somebody cheated. */
+export const matchSummarySchema = z.object({
+    summary: z.string().min(1),
+    /** What both have, and few others would */
+    alike: z.array(z.string().min(1)).max(10),
+    different: z.array(z.string().min(1)).max(10),
+    /** How two people could have come to this by themselves */
+    innocent: z.string().min(1)
+});
+export type MatchSummary = z.infer<typeof matchSummarySchema>;
+
 const base = {
     id: z.string().min(1),
     status: z.enum(['PENDING', 'DONE', 'FAILED']),
     submissionId: z.string().optional(),
-    problemId: z.string(),
+    matchId: z.string().optional(),
+    /** Missing for drafts */
+    problemId: z.string().optional(),
     createdAt: z.string(),
     /** Why there is none, if it FAILED */
     message: z.string().optional(),
@@ -63,7 +100,10 @@ const base = {
 export const aiFeedbackSchema = z.discriminatedUnion('kind', [
     z.object({ ...base, kind: z.literal('explain'), content: explanationSchema.optional() }),
     z.object({ ...base, kind: z.literal('hints'), content: hintsSchema.optional() }),
-    z.object({ ...base, kind: z.literal('review'), content: reviewSchema.optional() })
+    z.object({ ...base, kind: z.literal('review'), content: reviewSchema.optional() }),
+    z.object({ ...base, kind: z.literal('tests'), content: testIdeasSchema.optional() }),
+    z.object({ ...base, kind: z.literal('draft'), content: draftSchema.optional() }),
+    z.object({ ...base, kind: z.literal('match'), content: matchSummarySchema.optional() })
 ]);
 export type AIFeedback = z.infer<typeof aiFeedbackSchema>;
 
@@ -105,6 +145,21 @@ export const helpSchema = z.object({
     }).optional()
 });
 export type Help = z.infer<typeof helpSchema>;
+
+/** Answer of the problem service: the newest version of a problem, which may be a secret. */
+export const problemSourceSchema = z.object({
+    title: z.string(), difficulty: z.string(), description: z.string(),
+    signature: signatureSchema.optional(),
+    solution: z.object({ language: z.enum(LANGUAGES), code: z.string() }).optional(),
+    /** Who may see it, besides those who may change every problem */
+    authorId: z.string().optional(),
+    testCases: z.array(z.object({ input: z.string(), output: z.string() }))
+});
+export type ProblemSource = z.infer<typeof problemSourceSchema>;
+
+/** Answer of the submission service: two solutions that look alike, without the names of their authors. */
+export const matchSourceSchema = z.object({ problemId: z.string(), language: z.enum(LANGUAGES), similarity: z.number(), codes: z.array(z.string()).length(2) });
+export type MatchSource = z.infer<typeof matchSourceSchema>;
 
 /** For the admin panel. */
 export type AIUsage = {
