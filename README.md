@@ -9,7 +9,7 @@ What the [CodeDex](https://github.com/vdroid1331/codedex-infra) services have in
 
 ## Install
 
-    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.12.0/codedex-shared-1.12.0.tgz
+    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.13.0/codedex-shared-1.13.0.tgz
 
 ## Who may do what
 

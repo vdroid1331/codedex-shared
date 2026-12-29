@@ -86,14 +86,35 @@ export type CodeStub = ProblemContent['codeStubs'][number];
 /** The version that was open while editing. If there is a newer one by now, the change is refused. */
 const baseVersion = z.number().int().min(1);
 
+const { title, difficulty, tags, description, editorial } = problemContentSchema.shape;
+/** What a problem can start with. The code around the solution is made from the signature. */
+export const problemDraftSchema = z.object({ difficulty, tags, description, editorial, signature: signatureSchema, /** In Python */ solution: code.min(1) });
+export type ProblemDraft = z.infer<typeof problemDraftSchema>;
+
+/**
+ * Python code that makes the input of one test. If the problem has a signature, it calls test(...) once with the
+ * arguments of the method. Otherwise it prints the input.
+ */
+export const testGeneratorSchema = z.object({
+    /** What this test is for, such as "The largest input" */
+    purpose: z.string().trim().min(1).max(200),
+    code: z.string().min(1).max(5000)
+});
+export type TestGenerator = z.infer<typeof testGeneratorSchema>;
+export const MAX_GENERATORS = 20;
+
 /** Bodies of the requests below /api/v1/admin/problems */
-export const createProblemSchema = z.object({ title: problemContentSchema.shape.title });
+export const createProblemSchema = z.object({ title, draft: problemDraftSchema.optional() });
 export const saveProblemSchema = z.object({ baseVersion, content: problemContentSchema });
 export const saveTestSchema = z.object({ baseVersion, test: testCaseSchema });
 export const moveTestSchema = z.object({ baseVersion, to: z.number().int().min(0) });
 export const restoreVersionSchema = z.object({ baseVersion, version: z.number().int().min(1) });
 export const changeStatusSchema = z.object({ baseVersion, status: z.enum(PROBLEM_STATUSES) });
 export const generateOutputsSchema = z.object({ baseVersion, language: z.enum(LANGUAGES) });
+/** The expected outputs come from the reference solution in this language. */
+export const generateTestsSchema = generateOutputsSchema.extend({
+    generators: z.array(testGeneratorSchema.extend({ isSample: z.boolean().default(false) })).min(1).max(MAX_GENERATORS)
+});
 
 /** Bytes of all tests of a problem together. MongoDB can't keep more than 16 MB in one place. */
 export const MAX_TESTS_BYTES = 10 * 1024 * 1024;
@@ -103,7 +124,7 @@ export const MAX_TESTS = 500;
 export const VALIDATION_QUEUE = 'ValidationQueue';
 export const VALIDATION_JOB = 'ValidationJob';
 
-export const VALIDATION_KINDS = ['check', 'outputs'] as const;
+export const VALIDATION_KINDS = ['check', 'outputs', 'tests'] as const;
 export type ValidationKind = (typeof VALIDATION_KINDS)[number];
 
 /** A job in VALIDATION_QUEUE. The evaluator fetches the rest, and sends the result back over REST. */
@@ -112,7 +133,10 @@ export const validationJobSchema = z.object({
     problemId: z.string().min(1),
     version: z.number().int().min(1),
     language: z.enum(LANGUAGES),
-    /** `outputs` runs the solution to get the expected outputs, instead of checking them */
+    /**
+     * `check` compares what the solution prints with the expected outputs, `outputs` takes it as the expected outputs.
+     * `tests` first runs the generators, and then the solution on the inputs they made
+     */
     kind: z.enum(VALIDATION_KINDS),
     requestId: z.string().optional()
 });
@@ -124,7 +148,9 @@ export const validationDataSchema = z.object({
     solutionPosition: solutionPositionSchema,
     testCases: z.array(testCaseSchema),
     checker: checkerSchema,
-    limits: limitsSchema
+    limits: limitsSchema,
+    /** For `tests`: a Python program that prints the input of the test whose number it reads, from 0 */
+    generator: z.object({ code: z.string(), count: z.number().int().min(1).max(MAX_GENERATORS) }).optional()
 });
 export type ValidationData = z.infer<typeof validationDataSchema>;
 
@@ -138,7 +164,12 @@ export const validationResultSchema = z.object({
     timeMs: z.number().min(0),
     message: z.string(),
     /** One for each test, if that was asked for and nothing went wrong */
-    outputs: z.array(z.string()).optional()
+    outputs: z.array(z.string()).optional(),
+    /** One for each generator, if that was asked for and the solution compiles */
+    tests: z.array(z.union([
+        z.object({ input: z.string(), output: z.string() }),
+        z.object({ /** Why there is no test */ error: z.string() })
+    ])).optional()
 });
 export type ValidationResult = z.infer<typeof validationResultSchema>;
 
