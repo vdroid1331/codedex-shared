@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { aiFeedbackSchema, askAISchema, draftSchema, findAISchema, rubricSchema, saveSettingsSchema, siteSettingsSchema, DEFAULT_SETTINGS } = require('../dist/cjs/contracts/index.js');
+const { aiFeedbackSchema, askAISchema, draftSchema, EMBEDDING_BATCH, findAISchema, rubricSchema, saveEmbeddingsSchema, saveSettingsSchema, siteSettingsSchema, DEFAULT_SETTINGS } = require('../dist/cjs/contracts/index.js');
 
 const ID = '6'.repeat(24);
 
@@ -53,6 +53,14 @@ test('the content belongs to the kind', () => {
     const content = { summary: 'a', cause: 'b', line: null, nextStep: 'c' };
     assert.ok(aiFeedbackSchema.safeParse({ ...base, kind: 'explain', content }).success);
     assert.ok(!aiFeedbackSchema.safeParse({ ...base, kind: 'review', content }).success);
+});
+
+test('vectors come in batches that are not empty', () => {
+    const item = { problemId: ID, hash: 'h', vector: [0.6, 0.8] };
+    assert.ok(saveEmbeddingsSchema.safeParse({ model: 'm', items: [item] }).success);
+    for(const items of [[], new Array(EMBEDDING_BATCH + 1).fill(item), [{ ...item, vector: [] }], [{ ...item, vector: [NaN, 1] }], [{ ...item, problemId: '1' }]]) {
+        assert.ok(!saveEmbeddingsSchema.safeParse({ model: 'm', items }).success);
+    }
 });
 
 test('settings from before there was AI still work', () => {
