@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createServer } = require('node:http');
 
-const { DEFAULT_SETTINGS, problemContentSchema } = require('codedex-shared/contracts');
+const { DEFAULT_SETTINGS, LANGUAGE_INFO, LANGUAGES, problemContentSchema, signatureSchema } = require('codedex-shared/contracts');
 const { checkOpen, createAuditor, createSettingsReader, requireServiceToken } = require('codedex-shared/server');
 
 const KEY = 'only-for-tests-only-for-tests';
@@ -54,4 +54,19 @@ test('the auditor signs its entry, and throws if it was not written', async t =>
     await assert.rejects(createAuditor({ ...options, key: 'another key another key' })(entry), { statusCode: 503 });
     status = 500;
     await assert.rejects(createAuditor(options)(entry), { statusCode: 503 });
+});
+
+test('signatures', () => {
+    const signature = { name: 'twoSum', params: [{ name: 'nums', type: 'int[]' }, { name: 'target', type: 'int' }], returns: 'int[]' };
+    const accepts = changes => signatureSchema.safeParse({ ...signature, ...changes }).success;
+    assert.ok(accepts({}) && accepts({ sortAnswer: true }) && accepts({ params: [{ name: 'root', type: 'TreeNode' }], returns: 'string[][]' }));
+    for(const wrong of [
+        { name: 'TwoSum' }, { name: 'two_sum' }, { name: 'delete' }, { name: 'lambda' }, { name: 'require' }, { name: 'nums' }, { params: [] },
+        { params: [{ name: 'a', type: 'int' }, { name: 'a', type: 'int' }] }, { params: [{ name: 'a', type: 'float' }] }, { returns: 'int[][][]' },
+        { returns: 'double[]', sortAnswer: true }
+    ]) assert.ok(!accepts(wrong), JSON.stringify(wrong));
+});
+
+test('every language is described', () => {
+    assert.deepStrictEqual(Object.keys(LANGUAGE_INFO), [...LANGUAGES]);
 });

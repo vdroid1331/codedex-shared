@@ -1,5 +1,17 @@
-export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON'] as const;
+export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT'] as const;
 export type Language = (typeof LANGUAGES)[number];
+
+/**
+ * `monaco` and `ace` are what the two editors call the language. The time limit of a problem is
+ * multiplied by `timeFactor`. How it is compiled and run is up to the evaluator.
+ */
+export const LANGUAGE_INFO: Record<Language, { name: string, monaco: string, ace: string, timeFactor: number }> = {
+    CPP: { name: 'C++', monaco: 'cpp', ace: 'c_cpp', timeFactor: 1 },
+    JAVA: { name: 'Java', monaco: 'java', ace: 'java', timeFactor: 2 }, // starts slowly
+    PYTHON: { name: 'Python', monaco: 'python', ace: 'python', timeFactor: 2 }, // interpreted
+    JAVASCRIPT: { name: 'JavaScript', monaco: 'javascript', ace: 'javascript', timeFactor: 2 },
+    TYPESCRIPT: { name: 'TypeScript', monaco: 'typescript', ace: 'typescript', timeFactor: 2 }
+};
 
 /** CE is a compile error, IE means the judge itself failed. */
 export const VERDICTS = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'IE'] as const;
