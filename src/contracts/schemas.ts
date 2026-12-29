@@ -10,7 +10,9 @@ export const createSubmissionSchema = z.object({
     code: z.string().min(1).max(MAX_CODE_LENGTH),
     language: z.enum(LANGUAGES),
     /** Of the browser, such as Europe/Berlin. It decides which day this counts for */
-    timeZone: z.string().max(100).optional()
+    timeZone: z.string().max(100).optional(),
+    /** If it counts for a contest */
+    contestId: z.string().regex(/^[0-9a-f]{24}$/).optional()
 });
 export type CreateSubmission = z.infer<typeof createSubmissionSchema>;
 
@@ -138,12 +140,13 @@ export const submissionResultSchema = z.object({
 export type SubmissionResult = z.infer<typeof submissionResultSchema>;
 
 /** A submission in a list. Lists are sorted by time, newest first. */
-export const submissionSummarySchema = submissionResultSchema.omit({ message: true }).extend({ createdAt: z.string() });
+export const submissionSummarySchema = submissionResultSchema.omit({ message: true }).extend({ createdAt: z.string(), contestId: z.string().optional() });
 export type SubmissionSummary = z.infer<typeof submissionSummarySchema>;
 
 /** Answer to GET /api/v1/submissions/:id */
 export const submissionDetailsSchema = submissionResultSchema.extend({
     createdAt: z.string(),
+    contestId: z.string().optional(),
     code: z.string(),
     /** Only for those who may see everyone's */
     userId: z.string().optional()
