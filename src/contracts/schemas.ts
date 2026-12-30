@@ -170,6 +170,8 @@ export const userActivitySchema = z.object({
     /** Where the user last submitted something */
     today: day.optional(),
     stats: z.object({ solved: count, currentStreak: count, longestStreak: count, languages: z.array(z.enum(LANGUAGES)) }).optional(),
+    /** Without an accepted submission, newest first. Coins can fill them in, for the streak. */
+    missedDays: z.array(day).optional(),
     days: z.array(z.object({ date: day, count })),
     /** Problems solved last, newest first */
     solved: z.array(z.object({ problemId: z.string(), solvedAt: z.string() }))

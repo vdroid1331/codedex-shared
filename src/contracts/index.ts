@@ -2,6 +2,7 @@ export * from './admin.js';
 export * from './ai.js';
 export * from './auth.js';
 export * from './billing.js';
+export * from './coins.js';
 export * from './constants.js';
 export * from './contests.js';
 export * from './discussions.js';
