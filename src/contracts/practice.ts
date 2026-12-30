@@ -6,7 +6,7 @@ import { type ProblemProgress } from './schemas.js';
 
 export type PracticeStats = {
     solved: number;
-    /** Days in a row with an accepted submission. The current one still counts if today's is missing */
+    /** Days in a row with an accepted submission, or filled in with coins. The current one still counts if today's is missing */
     currentStreak: number;
     longestStreak: number;
     /** With an accepted submission */
@@ -47,7 +47,13 @@ export type SubmissionRanking = { others: number; time?: RankingOf; memory?: Ran
 /** Below this, a percentage says nothing. */
 export const MIN_RANKED_USERS = 5;
 
-export type ListedProblem = { _id: string; slug?: string; title: string; difficulty: Difficulty; progress?: ProblemProgress };
+/** `number` is the one on LeetCode. Problems that aren't from there have none. */
+export type ListedProblem = { _id: string; number?: number; slug?: string; title: string; difficulty: Difficulty; progress?: ProblemProgress };
+
+/** How many submissions of each problem were accepted, by the id of the problem. Those without any are missing. */
+export type Acceptance = Record<string, { accepted: number; total: number }>;
+/** With how many problems it has. */
+export type TagCount = { name: string; count: number };
 
 /** The same problem for everyone, from midnight to midnight UTC. */
 export type DailyProblem = { date: string; endsAt: string; problem: ListedProblem };
@@ -62,7 +68,7 @@ export type MyProblem = { isBookmarked: boolean; note: string };
 export type NoteSummary = { problem: ListedProblem; preview: string; updatedAt: string };
 
 export const MAX_LISTS = 50;
-export const MAX_LIST_PROBLEMS = 100;
+export const MAX_LIST_PROBLEMS = 500;
 export const LIST_KINDS = ['curated', 'public', 'mine'] as const;
 export type ListKind = (typeof LIST_KINDS)[number];
 
@@ -108,4 +114,8 @@ export type ProblemListDetails = ProblemListSummary & {
     solved?: number;
     /** One page of them, in order */
     problems: (ListedProblem & { section?: string })[];
+    /** Of the whole list. Empty if no problem has one. `start` is how many problems come before it */
+    sections: { name?: string; start: number; count: number; solved?: number }[];
+    /** Problems of a well-known plan that CodeDex doesn't have, with their slugs on LeetCode */
+    missing?: { slug: string; section?: string }[];
 };

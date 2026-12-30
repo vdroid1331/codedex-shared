@@ -182,7 +182,7 @@ export type ProblemValidation = {
 };
 
 export type AdminProblemSummary = {
-    id: string; title: string; slug?: string; difficulty: string; status: ProblemStatus; authorId?: string; updatedAt?: string;
+    id: string; number?: number; title: string; slug?: string; difficulty: string; status: ProblemStatus; authorId?: string; updatedAt?: string;
     /** Users don't see the latest version yet */
     hasChanges: boolean;
 };

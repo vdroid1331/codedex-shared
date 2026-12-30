@@ -4,12 +4,12 @@ What the [CodeDex](https://github.com/vdroid1331/codedex-infra) services have in
 
 | Import | Contents | Used by |
 |---|---|---|
-| `codedex-shared/contracts` | Languages and what editors call them, verdicts, queue and event names, permissions, badges, and Zod schemas of forms, of the admin panel, of discussions, of contests, of interviews, of rooms, of AI feedback, of payments, of notifications and of everything services send each other | Services and frontend |
+| `codedex-shared/contracts` | Languages and what editors call them, verdicts, queue and event names, permissions, badges, and Zod schemas of forms, of the admin panel, of discussions, of contests, of interviews, of rooms, of AI feedback, of payments, of coins, of notifications and of everything services send each other | Services and frontend |
 | `codedex-shared/server` | Environment checks, JSON logger with request ids, errors, health checks, Express middleware, checks of access tokens and service tokens, the audit log, the site settings and how driver code goes around a solution | Services only |
 
 ## Install
 
-    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.15.0/codedex-shared-1.15.0.tgz
+    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.16.0/codedex-shared-1.16.0.tgz
 
 ## Who may do what
 
@@ -35,7 +35,7 @@ Services are never all updated at the same moment, so:
 
 ## Add a language
 
-Put it into `LANGUAGES` and `LANGUAGE_INFO`, and into `METHOD_LANGUAGES` if its solutions are methods with driver code around them. TypeScript then complains wherever something is missing. The README of the evaluator has the other steps.
+Put it into `LANGUAGES` and `LANGUAGE_INFO`, and into `TABLE_LANGUAGES` if it is for problems about tables. All others are `METHOD_LANGUAGES`, whose solutions are methods with driver code around them. TypeScript then complains wherever something is missing. The README of the evaluator has the other steps.
 
 ## Release
 
