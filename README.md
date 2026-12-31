@@ -9,7 +9,7 @@ What the [CodeDex](https://github.com/vdroid1331/codedex-infra) services have in
 
 ## Install
 
-    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.16.0/codedex-shared-1.16.0.tgz
+    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.17.0/codedex-shared-1.17.0.tgz
 
 ## Who may do what
 
@@ -35,7 +35,7 @@ Services are never all updated at the same moment, so:
 
 ## Add a language
 
-Put it into `LANGUAGES` and `LANGUAGE_INFO`, and into `TABLE_LANGUAGES` if it is for problems about tables. All others are `METHOD_LANGUAGES`, whose solutions are methods with driver code around them. TypeScript then complains wherever something is missing. The README of the evaluator has the other steps.
+Put it into `LANGUAGES` and `LANGUAGE_INFO`, and into `TABLE_LANGUAGES` if it is for problems about tables, or into `SCRIPT_LANGUAGES` if it is for problems about files. All others are `METHOD_LANGUAGES`, whose solutions are methods with driver code around them. TypeScript then complains wherever something is missing. The README of the evaluator has the other steps.
 
 ## Release
 

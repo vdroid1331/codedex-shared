@@ -1,4 +1,4 @@
-export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO', 'SQL', 'MYSQL', 'PANDAS'] as const;
+export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO', 'SQL', 'MYSQL', 'PANDAS', 'BASH'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /**
@@ -15,7 +15,8 @@ export const LANGUAGE_INFO: Record<Language, { name: string, monaco: string, ace
     GO: { name: 'Go', monaco: 'go', ace: 'golang', timeFactor: 1 },
     SQL: { name: 'PostgreSQL', monaco: 'pgsql', ace: 'pgsql', timeFactor: 2 }, // its time includes making the tables
     MYSQL: { name: 'MySQL', monaco: 'mysql', ace: 'mysql', timeFactor: 2 },
-    PANDAS: { name: 'Pandas', monaco: 'python', ace: 'python', timeFactor: 2 }
+    PANDAS: { name: 'Pandas', monaco: 'python', ace: 'python', timeFactor: 2 },
+    BASH: { name: 'Bash', monaco: 'shell', ace: 'sh', timeFactor: 2 } // starts a process for each command
 };
 
 /**
@@ -26,8 +27,15 @@ export const LANGUAGE_INFO: Record<Language, { name: string, monaco: string, ace
 export const TABLE_LANGUAGES = ['SQL', 'MYSQL', 'PANDAS'] as const satisfies readonly Language[];
 export const isTableLanguage = (language: Language): boolean => (TABLE_LANGUAGES as readonly Language[]).includes(language);
 
+/** Those for problems about files. The input of a test is what is in the file, and a solution is a script that prints the answer. */
+export const SCRIPT_LANGUAGES = ['BASH'] as const satisfies readonly Language[];
+export const isScriptLanguage = (language: Language): boolean => (SCRIPT_LANGUAGES as readonly Language[]).includes(language);
+
 /** Those that a method can be written in. */
-export const METHOD_LANGUAGES = LANGUAGES.filter(language => !isTableLanguage(language));
+export const METHOD_LANGUAGES = LANGUAGES.filter(language => !isTableLanguage(language) && !isScriptLanguage(language));
+
+/** The code before a script. The input always ends with a line break in the file, or `read` would miss the last line. */
+export const scriptStart = (file: string): string => `sed '$a\\' > ${file}`;
 
 /** What users start with in problems about tables. There is no code around it. */
 export const TABLE_STUBS: Record<(typeof TABLE_LANGUAGES)[number], string> = {
