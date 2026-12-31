@@ -55,7 +55,7 @@ export type Acceptance = Record<string, { accepted: number; total: number }>;
 /** With how many problems it has. */
 export type TagCount = { name: string; count: number };
 
-/** The same problem for everyone, from midnight to midnight UTC. */
+/** The same problem for everyone, from midnight to midnight in India. */
 export type DailyProblem = { date: string; endsAt: string; problem: ListedProblem };
 
 export const MAX_NOTE_LENGTH = 20000;

@@ -9,7 +9,7 @@ export const createSubmissionSchema = z.object({
     problemId: z.string().min(1).max(100),
     code: z.string().min(1).max(MAX_CODE_LENGTH),
     language: z.enum(LANGUAGES),
-    /** Of the browser, such as Europe/Berlin. It decides which day this counts for */
+    /** Not used any more: all days are those in India. Goes with the next major version */
     timeZone: z.string().max(100).optional(),
     /** If it counts for a contest */
     contestId: z.string().regex(/^[0-9a-f]{24}$/).optional(),
@@ -164,10 +164,9 @@ export type ProblemProgress = (typeof PROBLEM_PROGRESS)[number];
 export const userProgressSchema = z.object({ solved: z.array(z.string()), attempted: z.array(z.string()) });
 export type UserProgress = z.infer<typeof userProgressSchema>;
 
-/** What everyone can see of a user's submissions. Days are those where the user was, and only those with submissions. */
+/** What everyone can see of a user's submissions. Days are those in India, and only those with submissions. */
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const userActivitySchema = z.object({
-    /** Where the user last submitted something */
     today: day.optional(),
     stats: z.object({ solved: count, currentStreak: count, longestStreak: count, languages: z.array(z.enum(LANGUAGES)) }).optional(),
     /** Without an accepted submission, newest first. Coins can fill them in, for the streak. */
