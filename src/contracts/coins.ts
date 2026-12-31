@@ -2,7 +2,7 @@
 import { z } from 'zod';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/);
-/** Of coins, days begin at midnight UTC, like those of the daily problem. */
+/** In India, like all days: see toDay */
 const day = z.iso.date();
 
 export const COINS = {

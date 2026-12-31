@@ -4,12 +4,12 @@ What the [CodeDex](https://github.com/vdroid1331/codedex-infra) services have in
 
 | Import | Contents | Used by |
 |---|---|---|
-| `codedex-shared/contracts` | Languages and what editors call them, verdicts, queue and event names, permissions, badges, and Zod schemas of forms, of the admin panel, of discussions, of contests, of interviews, of rooms, of AI feedback, of payments, of coins, of notifications and of everything services send each other | Services and frontend |
+| `codedex-shared/contracts` | Languages and what editors call them, verdicts, queue and event names, permissions, badges, and Zod schemas of forms, of the admin panel, of discussions, of contests, of interviews, of rooms, of AI feedback, of payments, of coins, of days, of notifications and of everything services send each other | Services and frontend |
 | `codedex-shared/server` | Environment checks, JSON logger with request ids, errors, health checks, Express middleware, checks of access tokens and service tokens, the audit log, the site settings and how driver code goes around a solution | Services only |
 
 ## Install
 
-    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.17.0/codedex-shared-1.17.0.tgz
+    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.19.0/codedex-shared-1.19.0.tgz
 
 ## Who may do what
 
@@ -24,6 +24,10 @@ Between services, `serviceTokenHeader` makes a token for one minute and one serv
 
 - `createAuditor` sends an entry to the auth service **before** a change. If that fails, the change must not happen.
 - `createSettingsReader` reads the site settings from Redis, and `checkOpen` refuses what is turned off or closed for maintenance.
+
+## Days
+
+A day is the same for everyone, and goes from midnight to midnight in India. `toDay()` says which one it is, and `startOfDay` when it began. Everything that counts days uses them: the daily problem, visits, coins, streaks and the limit of AI requests. Only the limits of Google and OpenAI follow their own days.
 
 ## Change a contract
 
