@@ -10,6 +10,9 @@ export const MAX_ANSWER_LENGTH = 20000;
 
 const objectId = z.string().regex(/^[0-9a-f]{24}$/);
 const text = z.string().trim().min(1).max(2000);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** The name of the code in the problem service that makes the question, with other numbers for each user and day. */
+const generator = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(100).optional();
 
 /** What a setter writes, with the key. Users never get it like this. A draft can still lack something. */
 export const questionSchema = z.discriminatedUnion('type', [
@@ -20,7 +23,8 @@ export const questionSchema = z.discriminatedUnion('type', [
         /** Users are told to choose all that are right. Otherwise they can choose one */
         hasSeveral: z.boolean().default(false),
         /** Off for options with an order, such as "none of these" at the end */
-        isShuffled: z.boolean().default(true)
+        isShuffled: z.boolean().default(true),
+        generator
     }),
     z.object({
         type: z.literal('number'),
@@ -28,7 +32,8 @@ export const questionSchema = z.discriminatedUnion('type', [
         /** How far off an answer can be */
         tolerance: z.number().min(0).default(0),
         /** Shown after the field, such as "km/h" */
-        unit: z.string().trim().max(30).default('')
+        unit: z.string().trim().max(30).default(''),
+        generator
     }),
     z.object({
         type: z.literal('written'),
@@ -42,10 +47,10 @@ export type Question = z.infer<typeof questionSchema>;
 export const fitsKind = (kind: ProblemKind, question: Question | undefined): boolean =>
     kind === 'code' ? question === undefined : question !== undefined && (question.type === 'written') === (kind === 'written');
 
-/** What users see before they answer. The options are in an order of their own for each user. */
+/** What users see before they answer. The options are in an order of their own for each user. `day` is there if it changes every day. */
 export type ShownQuestion =
-    | { type: 'options'; hasSeveral: boolean; options: { id: string; text: string }[] }
-    | { type: 'number'; unit: string }
+    | { type: 'options'; hasSeveral: boolean; options: { id: string; text: string }[]; day?: string }
+    | { type: 'number'; unit: string; day?: string }
     | { type: 'written' };
 
 export const answerSchema = z.discriminatedUnion('type', [
@@ -64,8 +69,8 @@ export type QuestionReview = {
     number?: { answer: number; tolerance: number; unit: string };
 };
 
-/** Body of POST /api/v1/attempts */
-export const createAttemptSchema = z.object({ problemId: objectId, answer: answerSchema });
+/** Body of POST /api/v1/attempts. `day` is the one of the question, if it has one: it can be past midnight by now. */
+export const createAttemptSchema = z.object({ problemId: objectId, answer: answerSchema, day: day.optional() });
 export type CreateAttempt = z.infer<typeof createAttemptSchema>;
 /** The numbers of the points that are ticked, from 0. */
 export const saveChecklistSchema = z.object({ ticked: z.array(z.number().int().min(0).max(MAX_CHECKLIST - 1)).max(MAX_CHECKLIST) });
@@ -83,6 +88,8 @@ export type AttemptSummary = {
 };
 export type Attempt = AttemptSummary & {
     answer: Answer;
+    /** What was asked, if the question changes every day */
+    asked?: { description: string; question: ShownQuestion };
     /** Only once it is revealed */
     review?: QuestionReview;
     checklist?: { text: string; isTicked: boolean }[];
@@ -149,10 +156,11 @@ export type Assessment = AssessmentSummary & {
 
 // Between the submission service, which has the answers, and the problem service, which has the keys
 
-export const showQuestionsSchema = z.object({ userId: z.string().min(1).max(100), ids: z.array(objectId).min(1).max(MAX_ASSESSMENT_QUESTIONS), hasReview: z.boolean().default(false) });
+export const showQuestionsSchema = z.object({ userId: z.string().min(1).max(100), ids: z.array(objectId).min(1).max(MAX_ASSESSMENT_QUESTIONS), hasReview: z.boolean().default(false), /** Today, if it is missing */ day: day.optional() });
 export const checkAnswersSchema = z.object({
     userId: z.string().min(1).max(100),
-    answers: z.array(z.object({ problemId: objectId, answer: answerSchema })).min(1).max(MAX_ASSESSMENT_QUESTIONS)
+    answers: z.array(z.object({ problemId: objectId, answer: answerSchema })).min(1).max(MAX_ASSESSMENT_QUESTIONS),
+    day: day.optional()
 });
 export const checkedAnswersSchema = z.array(z.object({
     problemId: objectId,
