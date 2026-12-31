@@ -35,7 +35,7 @@ Services are never all updated at the same moment, so:
 
 ## Add a language
 
-Put it into `LANGUAGES` and `LANGUAGE_INFO`, and into `TABLE_LANGUAGES` if it is for problems about tables, or into `SCRIPT_LANGUAGES` if it is for problems about files. All others are `METHOD_LANGUAGES`, whose solutions are methods with driver code around them. TypeScript then complains wherever something is missing. The README of the evaluator has the other steps.
+Put it into `LANGUAGES` and `LANGUAGE_INFO`, and into `TABLE_LANGUAGES` if it is for problems about tables, into `SCRIPT_LANGUAGES` if it is for problems about files, or into `TENSOR_LANGUAGES` if it is for machine learning. All others are `METHOD_LANGUAGES`, whose solutions are methods with driver code around them. TypeScript then complains wherever something is missing. The README of the evaluator has the other steps.
 
 ## Release
 
