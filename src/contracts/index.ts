@@ -11,4 +11,5 @@ export * from './interviews.js';
 export * from './notifications.js';
 export * from './pairing.js';
 export * from './practice.js';
+export * from './questions.js';
 export * from './schemas.js';

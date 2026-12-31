@@ -1,7 +1,7 @@
 // What keeps users practicing: streaks, badges, rankings, the daily problem, lists and notes.
 import { z } from 'zod';
 
-import { type Difficulty, type Language } from './constants.js';
+import { type Difficulty, type Language, type ProblemKind } from './constants.js';
 import { type ProblemProgress } from './schemas.js';
 
 export type PracticeStats = {
@@ -48,7 +48,7 @@ export type SubmissionRanking = { others: number; time?: RankingOf; memory?: Ran
 export const MIN_RANKED_USERS = 5;
 
 /** `number` is the one on LeetCode. Problems that aren't from there have none. */
-export type ListedProblem = { _id: string; number?: number; slug?: string; title: string; difficulty: Difficulty; progress?: ProblemProgress };
+export type ListedProblem = { _id: string; number?: number; slug?: string; title: string; difficulty: Difficulty; /** Missing for code */ kind?: ProblemKind; progress?: ProblemProgress };
 
 /** How many submissions of each problem were accepted, by the id of the problem. Those without any are missing. */
 export type Acceptance = Record<string, { accepted: number; total: number }>;
@@ -121,7 +121,7 @@ export type ProblemListSummary = {
 };
 export type ProblemListDetails = ProblemListSummary & {
     version: number; isOwn: boolean; mayEdit: boolean;
-    /** Of all its problems, for users who are logged in */
+    /** Of all its problems, for users who are logged in. Also those that are done with a written answer */
     solved?: number;
     /** One page of them, in order */
     problems: (ListedProblem & { section?: string })[];

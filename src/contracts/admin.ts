@@ -1,8 +1,9 @@
 // What the admin panel and the services behind it send each other.
 import { z } from 'zod';
 
-import { DIFFICULTIES, type Language, LANGUAGES, MAX_CODE_LENGTH, type SubmissionStatus, type Verdict, VERDICTS } from './constants.js';
+import { DIFFICULTIES, type Language, LANGUAGES, MAX_CODE_LENGTH, PROBLEM_KINDS, type ProblemKind, type SubmissionStatus, type Verdict, VERDICTS } from './constants.js';
 import { companySchema } from './interviews.js';
+import { fitsKind, questionSchema } from './questions.js';
 import { checkerSchema, limitsSchema, solutionPositionSchema, testCaseSchema } from './schemas.js';
 
 /**
@@ -61,6 +62,8 @@ export const generateCodeSchema = z.object({ signature: signatureSchema });
 
 /** Everything a setter writes about a problem, except its tests. */
 export const problemContentSchema = z.object({
+    /** It can't be changed later */
+    kind: z.enum(PROBLEM_KINDS).default('code'),
     title: z.string().trim().min(1, 'Write a title').max(200),
     /** The others would be taken for routes */
     slug: z.string().max(200).regex(/^(?!(?:companies|ping|tags)$)[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use small letters, digits and single dashes'),
@@ -69,7 +72,10 @@ export const problemContentSchema = z.object({
     /** Who asks it in interviews. Only shown to users with premium */
     companies: z.array(companySchema).max(50).default([]),
     description: z.string().max(100000).refine(text => text.trim(), 'Write a statement'),
+    /** For questions, this is the explanation or the model answer, which users only see after they have answered */
     editorial: z.string().max(100000).default(''),
+    /** Instead of tests and code, for all kinds but `code` */
+    question: questionSchema.optional(),
     checker: checkerSchema.default({ type: 'exact' }),
     limits: limitsSchema.default({}),
     signature: signatureSchema.optional(),
@@ -79,14 +85,14 @@ export const problemContentSchema = z.object({
     })).refine(uniqueLanguages, 'Each language can only be there once'),
     /** Reference solutions. Users never see them */
     solutions: z.array(z.object({ language: z.enum(LANGUAGES), code: code.min(1) })).refine(uniqueLanguages, 'Each language can only be there once')
-});
+}).refine(({ kind, question }) => fitsKind(kind, question), { path: ['question'], message: 'This doesn\'t fit the kind of problem' });
 export type ProblemContent = z.infer<typeof problemContentSchema>;
 export type CodeStub = ProblemContent['codeStubs'][number];
 
 /** The version that was open while editing. If there is a newer one by now, the change is refused. */
 const baseVersion = z.number().int().min(1);
 
-const { title, difficulty, tags, description, editorial } = problemContentSchema.shape;
+const { title, slug, difficulty, tags, companies, description, editorial } = problemContentSchema.shape;
 /** What a problem can start with. The code around the solution is made from the signature. */
 export const problemDraftSchema = z.object({ difficulty, tags, description, editorial, signature: signatureSchema, /** In Python */ solution: code.min(1) });
 export type ProblemDraft = z.infer<typeof problemDraftSchema>;
@@ -104,7 +110,24 @@ export type TestGenerator = z.infer<typeof testGeneratorSchema>;
 export const MAX_GENERATORS = 20;
 
 /** Bodies of the requests below /api/v1/admin/problems */
-export const createProblemSchema = z.object({ title, draft: problemDraftSchema.optional() });
+export const createProblemSchema = z.object({ title, kind: problemContentSchema.shape.kind, draft: problemDraftSchema.optional() })
+    .refine(({ kind, draft }) => kind === 'code' || !draft, 'Drafts are only for problems with code');
+
+/** One question in a file. The files that come with CodeDex look the same. */
+export const importedQuestionSchema = z.object({
+    title, slug: slug.optional(), difficulty, tags: tags.default([]), companies, description, editorial,
+    question: questionSchema
+}).strict();
+export type ImportedQuestion = z.input<typeof importedQuestionSchema>;
+export const MAX_IMPORTED = 200;
+/** Questions with a title that is there already are left out. */
+export const importQuestionsSchema = z.object({
+    questions: z.array(importedQuestionSchema).min(1, 'There are no questions').max(MAX_IMPORTED, `At most ${MAX_IMPORTED} questions at once`),
+    /** Those that lack nothing, if the user may do that */
+    isPublished: z.boolean().default(false)
+});
+export type ImportQuestions = z.input<typeof importQuestionsSchema>;
+export type ImportResult = { created: number; published: number; skipped: string[]; /** Drafts that still lack something */ incomplete: { id: string; title: string; missing: string[] }[] };
 export const saveProblemSchema = z.object({ baseVersion, content: problemContentSchema });
 export const saveTestSchema = z.object({ baseVersion, test: testCaseSchema });
 export const moveTestSchema = z.object({ baseVersion, to: z.number().int().min(0) });
@@ -182,7 +205,7 @@ export type ProblemValidation = {
 };
 
 export type AdminProblemSummary = {
-    id: string; number?: number; title: string; slug?: string; difficulty: string; status: ProblemStatus; authorId?: string; updatedAt?: string;
+    id: string; number?: number; title: string; slug?: string; difficulty: string; kind?: ProblemKind; status: ProblemStatus; authorId?: string; updatedAt?: string;
     /** Users don't see the latest version yet */
     hasChanges: boolean;
 };
