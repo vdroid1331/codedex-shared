@@ -1,4 +1,4 @@
-export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO', 'SQL', 'MYSQL', 'PANDAS', 'BASH'] as const;
+export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO', 'SQL', 'MYSQL', 'PANDAS', 'BASH', 'PYTORCH'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /**
@@ -16,7 +16,8 @@ export const LANGUAGE_INFO: Record<Language, { name: string, monaco: string, ace
     SQL: { name: 'PostgreSQL', monaco: 'pgsql', ace: 'pgsql', timeFactor: 2 }, // its time includes making the tables
     MYSQL: { name: 'MySQL', monaco: 'mysql', ace: 'mysql', timeFactor: 2 },
     PANDAS: { name: 'Pandas', monaco: 'python', ace: 'python', timeFactor: 2 },
-    BASH: { name: 'Bash', monaco: 'shell', ace: 'sh', timeFactor: 2 } // starts a process for each command
+    BASH: { name: 'Bash', monaco: 'shell', ace: 'sh', timeFactor: 2 }, // starts a process for each command
+    PYTORCH: { name: 'PyTorch', monaco: 'python', ace: 'python', timeFactor: 4 } // takes a moment to load
 };
 
 /**
@@ -31,8 +32,15 @@ export const isTableLanguage = (language: Language): boolean => (TABLE_LANGUAGES
 export const SCRIPT_LANGUAGES = ['BASH'] as const satisfies readonly Language[];
 export const isScriptLanguage = (language: Language): boolean => (SCRIPT_LANGUAGES as readonly Language[]).includes(language);
 
+/**
+ * Those for problems about machine learning, besides Python, which has NumPy. A solution is a function
+ * that takes and returns tensors. The input of a test has an argument in each line, as JSON.
+ */
+export const TENSOR_LANGUAGES = ['PYTORCH'] as const satisfies readonly Language[];
+export const isTensorLanguage = (language: Language): boolean => (TENSOR_LANGUAGES as readonly Language[]).includes(language);
+
 /** Those that a method can be written in. */
-export const METHOD_LANGUAGES = LANGUAGES.filter(language => !isTableLanguage(language) && !isScriptLanguage(language));
+export const METHOD_LANGUAGES = LANGUAGES.filter(language => !isTableLanguage(language) && !isScriptLanguage(language) && !isTensorLanguage(language));
 
 /** The code before a script. The input always ends with a line break in the file, or `read` would miss the last line. */
 export const scriptStart = (file: string): string => `sed '$a\\' > ${file}`;
