@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createServer } = require('node:http');
 
-const { DEFAULT_SETTINGS, LANGUAGE_INFO, LANGUAGES, METHOD_LANGUAGES, problemContentSchema, signatureSchema, TABLE_LANGUAGES, TABLE_STUBS } = require('codedex-shared/contracts');
+const { DEFAULT_SETTINGS, LANGUAGE_INFO, LANGUAGES, METHOD_LANGUAGES, problemContentSchema, SCRIPT_LANGUAGES, scriptStart, signatureSchema, TABLE_LANGUAGES, TABLE_STUBS } = require('codedex-shared/contracts');
 const { checkOpen, createAuditor, createSettingsReader, requireServiceToken } = require('codedex-shared/server');
 
 const KEY = 'only-for-tests-only-for-tests';
@@ -69,6 +69,7 @@ test('signatures', () => {
 
 test('every language is described', () => {
     assert.deepStrictEqual(Object.keys(LANGUAGE_INFO), [...LANGUAGES]);
-    assert.deepStrictEqual([...METHOD_LANGUAGES, ...TABLE_LANGUAGES].sort(), [...LANGUAGES].sort());
+    assert.deepStrictEqual([...METHOD_LANGUAGES, ...TABLE_LANGUAGES, ...SCRIPT_LANGUAGES].sort(), [...LANGUAGES].sort());
     assert.deepStrictEqual(Object.keys(TABLE_STUBS), [...TABLE_LANGUAGES]);
+    assert.strictEqual(scriptStart('file.txt'), String.raw`sed '$a\' > file.txt`);
 });
