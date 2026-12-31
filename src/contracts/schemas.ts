@@ -156,12 +156,12 @@ export const submissionDetailsSchema = submissionResultSchema.extend({
 });
 export type SubmissionDetails = z.infer<typeof submissionDetailsSchema>;
 
-/** How far a user got with a problem. `todo` are those they never submitted. */
-export const PROBLEM_PROGRESS = ['solved', 'attempted', 'todo'] as const;
+/** How far a user got with a problem. `done` are written answers, which nobody judges, and `todo` are those they never tried. */
+export const PROBLEM_PROGRESS = ['solved', 'done', 'attempted', 'todo'] as const;
 export type ProblemProgress = (typeof PROBLEM_PROGRESS)[number];
 
-/** Ids of problems. `attempted` are the ones without an accepted submission. */
-export const userProgressSchema = z.object({ solved: z.array(z.string()), attempted: z.array(z.string()) });
+/** Ids of problems. `attempted` are the ones without an accepted submission or a right answer. */
+export const userProgressSchema = z.object({ solved: z.array(z.string()), attempted: z.array(z.string()), /** With a written answer */ done: z.array(z.string()).default([]) });
 export type UserProgress = z.infer<typeof userProgressSchema>;
 
 /** What everyone can see of a user's submissions. Days are those in India, and only those with submissions. */

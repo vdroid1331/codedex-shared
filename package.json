@@ -1,6 +1,6 @@
 {
   "name": "codedex-shared",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "description": "Contracts and server helpers shared by the CodeDex services",
   "license": "ISC",
   "author": "Vinayak Gupta",
