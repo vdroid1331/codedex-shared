@@ -69,7 +69,8 @@ export type NoteSummary = { problem: ListedProblem; preview: string; updatedAt: 
 
 export const MAX_LISTS = 50;
 export const MAX_LIST_PROBLEMS = 500;
-export const LIST_KINDS = ['curated', 'public', 'mine'] as const;
+/** `recent`: what companies asked lately. These are recommended too, but there are too many to be among the others */
+export const LIST_KINDS = ['curated', 'recent', 'public', 'mine'] as const;
 export type ListKind = (typeof LIST_KINDS)[number];
 
 const listFields = {
@@ -95,6 +96,16 @@ export type SaveList = z.infer<typeof saveListSchema>;
 export const setListCuratedSchema = z.object({ isCurated: z.boolean() });
 export const setListHiddenSchema = z.object({ isHidden: z.boolean() });
 
+/** What was asked lately, by one company, or by many if there is none. */
+export type RecentQuestions = {
+    company?: string;
+    /** The day of the data, such as 2026-12-20 */
+    asOf: string;
+    /** How many problems were reported in the six months before it. The list may have fewer */
+    reported: number;
+    /** The most frequent topics. `share` is in percent of those problems, and `before` of the older ones, if there are enough */
+    patterns: { topic: string; share: number; before?: number }[];
+};
 export type ProblemListSummary = {
     id: string; title: string; description: string; count: number;
     /** Missing for lists that came with CodeDex */
@@ -118,4 +129,6 @@ export type ProblemListDetails = ProblemListSummary & {
     sections: { name?: string; start: number; count: number; solved?: number }[];
     /** Problems of a well-known plan that CodeDex doesn't have, with their slugs on LeetCode */
     missing?: { slug: string; section?: string }[];
+    /** Only for lists of the kind `recent` */
+    recent?: RecentQuestions;
 };
