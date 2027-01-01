@@ -1,4 +1,5 @@
-// Questions without code. Options and numbers are checked at once, written answers are compared with a model answer.
+// Questions that the judge doesn't run. Options and numbers are checked at once, written answers are compared with a model answer,
+// and pages are tested in the browser of the user.
 // Timed tests are made of the first two.
 import { z } from 'zod';
 
@@ -17,6 +18,12 @@ export const MAX_STEP_LENGTH = 5000;
 /** As JSON. That is enough for more than 500 shapes */
 export const MAX_DRAWING_LENGTH = 400000;
 
+/** Of a page: each file, and the tests of a problem together with their set-up */
+export const MAX_PAGE_LENGTH = 20000;
+export const MAX_PAGE_TESTS = 20;
+/** How wide the window of a test is, if it doesn't say so */
+export const PAGE_WIDTH = 1000;
+
 const objectId = z.string().regex(/^[0-9a-f]{24}$/);
 const text = z.string().trim().min(1).max(2000);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -24,6 +31,20 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const generator = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(100).optional();
 
 const checklist = z.array(z.string().max(300)).max(MAX_CHECKLIST, `There can be at most ${MAX_CHECKLIST} points`);
+
+const file = z.string().max(MAX_PAGE_LENGTH, 'This file is too long').optional();
+/** What a user can change. A file that is missing isn't part of the problem. The HTML is only the inside of the body. */
+const pageFilesSchema = z.object({ html: file, css: file, js: file });
+export type PageFiles = z.infer<typeof pageFilesSchema>;
+const pageTestSchema = z.object({
+    /** What has to be so, as users read it */
+    name: z.string().max(200),
+    /** The body of an async function in JavaScript, with the helpers of the frame. It throws if something is wrong */
+    code: z.string().max(5000),
+    /** Of the window, in pixels */
+    width: z.number().int().min(200).max(2000).optional()
+});
+export type PageTest = z.infer<typeof pageTestSchema>;
 
 /** What a setter writes, with the key. Users never get it like this. A draft can still lack something. */
 export const questionSchema = z.discriminatedUnion('type', [
@@ -58,20 +79,33 @@ export const questionSchema = z.discriminatedUnion('type', [
             text: z.string().max(500), answer: z.number().optional(), tolerance: z.number().min(0).default(0), unit: z.string().trim().max(30).default('')
         })).max(MAX_ESTIMATES, `There can be at most ${MAX_ESTIMATES} estimates`),
         checklist
+    }),
+    z.object({
+        type: z.literal('page'),
+        /** With React, the JavaScript can have JSX, and its default export is drawn */
+        library: z.enum(['none', 'react']).default('none'),
+        /** What users start with */
+        files: pageFilesSchema,
+        solution: pageFilesSchema,
+        /** JavaScript that runs before that of the user, such as a fetch with fixed answers */
+        setup: z.string().max(MAX_PAGE_LENGTH).default(''),
+        tests: z.array(pageTestSchema).max(MAX_PAGE_TESTS, `There can be at most ${MAX_PAGE_TESTS} tests`)
     })
 ]);
 export type Question = z.infer<typeof questionSchema>;
 
 /** Which questions a kind of problem can have. */
-export const fitsKind = (kind: ProblemKind, question: Question | undefined): boolean =>
-    kind === 'code' ? question === undefined : question !== undefined && ['written', 'design'].includes(question.type) === (kind === 'written');
+export const fitsKind = (kind: ProblemKind, question: Question | undefined): boolean => kind === (question ? kindOf(question) : 'code');
+export const kindOf = ({ type }: Pick<Question, 'type'>): Exclude<ProblemKind, 'code'> => type === 'page' ? 'page' : type === 'written' || type === 'design' ? 'written' : 'choice';
 
 /** What users see before they answer. The options are in an order of their own for each user. `day` is there if it changes every day. */
 export type ShownQuestion =
     | { type: 'options'; hasSeveral: boolean; options: { id: string; text: string }[]; day?: string }
     | { type: 'number'; unit: string; day?: string }
     | { type: 'written' }
-    | { type: 'design'; estimates: { text: string; unit: string }[] };
+    | { type: 'design'; estimates: { text: string; unit: string }[] }
+    /** Users can read the tests, since their browser runs them. The version changes with the tests */
+    | { type: 'page'; library: 'none' | 'react'; files: PageFiles; setup: string; tests: PageTest[]; version: string };
 
 const step = z.string().max(MAX_STEP_LENGTH).optional();
 
@@ -87,6 +121,13 @@ export const answerSchema = z.discriminatedUnion('type', [
         estimates: z.array(z.number().nullable()).max(MAX_ESTIMATES),
         /** The shapes on the board, as JSON of Excalidraw. Only its owner ever gets to see it */
         drawing: z.string().max(MAX_DRAWING_LENGTH, 'This drawing is too big to be saved').optional()
+    }),
+    z.object({
+        type: z.literal('page'),
+        files: pageFilesSchema,
+        /** Which tests passed in the browser, in their order. Nobody checks it, so pages bring no coins and aren't in contests */
+        passed: z.array(z.boolean()).min(1).max(MAX_PAGE_TESTS),
+        version: z.string().max(40)
     })
 ]);
 export type Answer = z.infer<typeof answerSchema>;
@@ -104,6 +145,8 @@ export type QuestionReview = {
     number?: { answer: number; tolerance: number; unit: string };
     /** Of a design */
     estimates?: { answer: number; tolerance: number }[];
+    /** Of a page */
+    solution?: PageFiles;
 };
 
 /** Body of POST /api/v1/attempts. `day` is the one of the question, if it has one: it can be past midnight by now. */
@@ -209,7 +252,7 @@ export const checkAnswersSchema = z.object({
 });
 export const checkedAnswersSchema = z.array(z.object({
     problemId: objectId,
-    kind: z.enum(['choice', 'written']),
+    kind: z.enum(['choice', 'written', 'page']),
     /** The answer is one of a question that was changed since the user saw it */
     isOutdated: z.boolean(),
     isRight: z.boolean().optional(),
