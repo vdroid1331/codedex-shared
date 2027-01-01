@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { type Language, LANGUAGES } from './constants.js';
 import { type ListedProblem } from './practice.js';
-import { type ProjectLinks, projectSlug } from './projects.js';
+import { type ProjectKind, type ProjectLinks, projectSlug } from './projects.js';
 
 /** Questions and solutions belong to a problem, general posts don't. */
 export const POST_KINDS = ['general', 'question', 'solution'] as const;
@@ -109,7 +109,7 @@ export type PostSummary = Written & {
     tags: string[];
     job?: Job;
     /** What is shown, and where it is */
-    project?: ProjectLinks & { slug: string; title: string };
+    project?: ProjectLinks & { slug: string; title: string; kind?: ProjectKind };
     /** Then `authorId` is empty, except for the author */
     isAnonymous: boolean;
     /** How the text begins, without Markdown */

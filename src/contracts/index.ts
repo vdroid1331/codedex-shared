@@ -14,6 +14,7 @@ export * from './notifications.js';
 export * from './pairing.js';
 export * from './practice.js';
 export * from './projects.js';
+export * from './workspaces.js';
 export * from './questions.js';
 export * from './schemas.js';
 export * from './stories.js';

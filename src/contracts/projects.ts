@@ -1,15 +1,22 @@
-// Guided projects, which users build on their own computer, in milestones.
+// Projects, which users build in milestones: on their own computer, or in the browser.
 import { z } from 'zod';
 
 import type { Difficulty } from './constants.js';
 import type { ArticleSummary } from './learn.js';
 import type { ListedProblem } from './practice.js';
+import type { PageTest } from './questions.js';
+import type { WorkspaceFiles } from './workspaces.js';
 
 /** In the order of the page. */
 export const PROJECT_TRACKS = ['Software engineering', 'Backend', 'Frontend', 'Mobile', 'Data engineering', 'Data analysis', 'Machine learning', 'AI engineering', 'Forward deployed'] as const;
 export type ProjectTrack = (typeof PROJECT_TRACKS)[number];
 
+export const PROJECT_KINDS = ['guided', 'browser'] as const;
+/** With "guided", users work on their own computer, and nobody but them can tell what is done. With "browser", tests do. */
+export type ProjectKind = (typeof PROJECT_KINDS)[number];
+
 export type ProjectSummary = {
+    kind: ProjectKind;
     slug: string; title: string; summary: string; track: ProjectTrack; level: Difficulty;
     /** About how long it takes */
     hours: number;
@@ -30,16 +37,20 @@ export type ProjectMilestone = {
     /** Markdown: the goal, and what matters */
     text: string;
     hints: string[];
-    /** It is done when all of them are checked. Nobody but the user can tell */
+    /** It is done when all of them are checked */
     checklist: ProjectItem[];
     articles: ArticleSummary[];
     problems: ListedProblem[];
+    /** Of a project for the browser: one for each item of the checklist */
+    tests?: PageTest[];
 };
 export type ProjectLinks = { repoUrl: string; demoUrl: string };
 export type ProjectDetails = Omit<ProjectSummary, 'milestones'> & {
     /** Markdown, with diagrams like statements */
     content: string;
     milestones: ProjectMilestone[];
+    /** What one starts with in the browser. `setup` runs before the code of the user */
+    workspace?: { files: WorkspaceFiles; setup: string };
     /** Of this user. Empty until they add some, and missing for guests */
     links?: ProjectLinks;
     /** The post in which this user shows it */
