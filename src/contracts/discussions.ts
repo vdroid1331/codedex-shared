@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { type Language, LANGUAGES } from './constants.js';
 import { type ListedProblem } from './practice.js';
+import { type ProjectLinks, projectSlug } from './projects.js';
 
 /** Questions and solutions belong to a problem, general posts don't. */
 export const POST_KINDS = ['general', 'question', 'solution'] as const;
@@ -10,7 +11,7 @@ export type PostKind = (typeof POST_KINDS)[number];
 /** What the comments right below a problem belong to. Each problem has one, which nobody wrote and no list shows. */
 export const THREAD = 'thread';
 /** What a general post is about. */
-export const POST_TOPICS = ['general', 'interview', 'compensation', 'career', 'study', 'feedback'] as const;
+export const POST_TOPICS = ['general', 'interview', 'compensation', 'career', 'study', 'project', 'feedback'] as const;
 export type PostTopic = (typeof POST_TOPICS)[number];
 /** These say which company and job they are about. */
 export const JOB_TOPICS: readonly PostTopic[] = ['interview', 'compensation'];
@@ -72,10 +73,14 @@ export const createPostSchema = z.object({
     topic: z.enum(POST_TOPICS).optional(),
     /** Others don't see who wrote it. Moderators do, if it is reported */
     isAnonymous: z.boolean().default(false),
+    /** The slug of the project that is shown. Its links come from the project */
+    project: projectSlug.optional(),
     ...postFields
 })
     .refine(({ kind, problemId }) => (kind === 'general') === (problemId === undefined), 'Questions and solutions need a problem, and general posts have none')
     .refine(({ kind, topic }) => kind === 'general' || topic === undefined, 'Only general posts have a topic')
+    .refine(({ topic, project }) => (topic === 'project') === (project !== undefined), 'Open the project to show it')
+    .refine(({ project, isAnonymous }) => !project || !isAnonymous, 'A project is shown with your name')
     .refine(({ topic, job }) => fitsTopic(topic, job), 'This needs the company and role, and for compensation the pay');
 export type CreatePost = z.input<typeof createPostSchema>;
 export const savePostSchema = z.object(postFields);
@@ -103,6 +108,8 @@ export type PostSummary = Written & {
     topic?: PostTopic;
     tags: string[];
     job?: Job;
+    /** What is shown, and where it is */
+    project?: ProjectLinks & { slug: string; title: string };
     /** Then `authorId` is empty, except for the author */
     isAnonymous: boolean;
     /** How the text begins, without Markdown */

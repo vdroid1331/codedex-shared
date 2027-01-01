@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 import { type ListedProblem } from './practice.js';
+import { type ProjectSummary } from './projects.js';
 
 /** In the order of the page. */
 export const ARTICLE_TOPICS = ['Algorithms', 'Computer science basics', 'System design', 'Software engineering', 'Data', 'Machine learning', 'Language models', 'Web and mobile', 'Interviews'] as const;
@@ -48,8 +49,9 @@ export type RoadmapStep = {
     after: string[];
     articles: ArticleSummary[];
     problems: ListedProblem[];
+    projects: ProjectSummary[];
     plans: RoadmapPlan[];
-    /** Articles to read and problems to solve. `done` and `isDone` are missing for guests */
+    /** Articles to read, problems to solve and projects to build. `done` and `isDone` are missing for guests */
     total: number;
     done?: number;
     isDone?: boolean;
