@@ -1,4 +1,4 @@
-export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO', 'SQL', 'MYSQL', 'PANDAS', 'BASH', 'PYTORCH'] as const;
+export const LANGUAGES = ['CPP', 'JAVA', 'PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', 'C', 'GO', 'SQL', 'MYSQL', 'PANDAS', 'BASH', 'PYTORCH', 'KOTLIN'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /**
@@ -17,7 +17,8 @@ export const LANGUAGE_INFO: Record<Language, { name: string, monaco: string, ace
     MYSQL: { name: 'MySQL', monaco: 'mysql', ace: 'mysql', timeFactor: 2 },
     PANDAS: { name: 'Pandas', monaco: 'python', ace: 'python', timeFactor: 2 },
     BASH: { name: 'Bash', monaco: 'shell', ace: 'sh', timeFactor: 2 }, // starts a process for each command
-    PYTORCH: { name: 'PyTorch', monaco: 'python', ace: 'python', timeFactor: 4 } // takes a moment to load
+    PYTORCH: { name: 'PyTorch', monaco: 'python', ace: 'python', timeFactor: 4 }, // takes a moment to load
+    KOTLIN: { name: 'Kotlin', monaco: 'kotlin', ace: 'kotlin', timeFactor: 2 }
 };
 
 /**
@@ -39,8 +40,12 @@ export const isScriptLanguage = (language: Language): boolean => (SCRIPT_LANGUAG
 export const TENSOR_LANGUAGES = ['PYTORCH'] as const satisfies readonly Language[];
 export const isTensorLanguage = (language: Language): boolean => (TENSOR_LANGUAGES as readonly Language[]).includes(language);
 
+/** Those that only problems about classes have, besides the ones for methods: about design, and about mobile apps. */
+export const CLASS_LANGUAGES = ['KOTLIN'] as const satisfies readonly Language[];
+const isClassLanguage = (language: Language): boolean => (CLASS_LANGUAGES as readonly Language[]).includes(language);
+
 /** Those that a method can be written in. */
-export const METHOD_LANGUAGES = LANGUAGES.filter(language => !isTableLanguage(language) && !isScriptLanguage(language) && !isTensorLanguage(language));
+export const METHOD_LANGUAGES = LANGUAGES.filter(language => !isTableLanguage(language) && !isScriptLanguage(language) && !isTensorLanguage(language) && !isClassLanguage(language));
 
 /** The code before a script. The input always ends with a line break in the file, or `read` would miss the last line. */
 export const scriptStart = (file: string): string => `sed '$a\\' > ${file}`;
