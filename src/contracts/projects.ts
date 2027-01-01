@@ -1,9 +1,10 @@
-// Projects, which users build in milestones: on their own computer, or in the browser.
+// Projects, which users build in milestones: on their own computer, in the browser, or in the sandbox of the judge.
 import { z } from 'zod';
 
 import type { Difficulty } from './constants.js';
 import type { ArticleSummary } from './learn.js';
 import type { ListedProblem } from './practice.js';
+import type { ProjectEnvironment } from './projectRuns.js';
 import type { PageTest } from './questions.js';
 import type { WorkspaceFiles } from './workspaces.js';
 
@@ -11,8 +12,8 @@ import type { WorkspaceFiles } from './workspaces.js';
 export const PROJECT_TRACKS = ['Software engineering', 'Backend', 'Frontend', 'Mobile', 'Data engineering', 'Data analysis', 'Machine learning', 'AI engineering', 'Forward deployed'] as const;
 export type ProjectTrack = (typeof PROJECT_TRACKS)[number];
 
-export const PROJECT_KINDS = ['guided', 'browser'] as const;
-/** With "guided", users work on their own computer, and nobody but them can tell what is done. With "browser", tests do. */
+export const PROJECT_KINDS = ['guided', 'browser', 'sandbox'] as const;
+/** With "guided", users work on their own computer, and nobody but them can tell what is done. With the others, tests do: in the browser, or in the sandbox of the judge. */
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
 
 export type ProjectSummary = {
@@ -41,7 +42,7 @@ export type ProjectMilestone = {
     checklist: ProjectItem[];
     articles: ArticleSummary[];
     problems: ListedProblem[];
-    /** Of a project for the browser: one for each item of the checklist */
+    /** Of a project that is built here: one for each item of the checklist */
     tests?: PageTest[];
 };
 export type ProjectLinks = { repoUrl: string; demoUrl: string };
@@ -49,8 +50,8 @@ export type ProjectDetails = Omit<ProjectSummary, 'milestones'> & {
     /** Markdown, with diagrams like statements */
     content: string;
     milestones: ProjectMilestone[];
-    /** What one starts with in the browser. `setup` runs before the code of the user */
-    workspace?: { files: WorkspaceFiles; setup: string };
+    /** What one starts with, if it is built here. `setup` runs before each test. With `sandbox`, the judge runs it, and `command` starts the program */
+    workspace?: { files: WorkspaceFiles; setup: string; sandbox?: { environment: ProjectEnvironment; command: string } };
     /** Of this user. Empty until they add some, and missing for guests */
     links?: ProjectLinks;
     /** The post in which this user shows it */
