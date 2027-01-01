@@ -3,7 +3,8 @@ import { z } from 'zod';
 
 import { DIFFICULTIES, type Difficulty, type Language } from './constants.js';
 
-export const INTERVIEW_KINDS = ['coding', 'sql', 'design'] as const;
+/** A talk has written questions, such as those of HR, and a page is built in the browser. Neither has an AI interviewer */
+export const INTERVIEW_KINDS = ['coding', 'sql', 'design', 'talk', 'page'] as const;
 export type InterviewKind = (typeof INTERVIEW_KINDS)[number];
 export const INTERVIEW_MINUTES = [30, 45, 60, 90] as const;
 export const MAX_INTERVIEW_PROBLEMS = 4;
@@ -29,6 +30,8 @@ export type StartInterview = z.infer<typeof startInterviewSchema>;
 /** From the submission service to the problem service. */
 export const pickProblemsSchema = z.object({
     ...startInterviewSchema.pick({ kind: true, count: true, difficulty: true, company: true }).shape,
+    /** Only problems with one of these. Without them, some topics are left out, and a talk is about behavior */
+    tags: z.array(z.string().min(1).max(50)).max(6).optional(),
     /** Solved ones, which are only taken if there are too few others */
     solved: z.array(z.string()).max(10000),
     /** Never taken, such as those of a running contest */
@@ -47,11 +50,13 @@ export type InterviewProblem = {
     solvedAt?: number;
     /** Of the best try */
     passed?: number; total?: number; language?: Language;
-    /** About system design: the answer that was sent */
+    /** Without code: the answer that was sent. Of a page, the first one that passed all tests */
     attemptId?: string;
 };
 export type InterviewSummary = {
     id: string; kind: InterviewKind; minutes: number; difficulty?: Difficulty; company?: string;
+    /** The loop it is a round of */
+    loopRunId?: string;
     startedAt: string;
     /** When it ended, or when its time is over */
     endsAt: string; isRunning: boolean; problemCount: number; solvedCount: number;
@@ -62,7 +67,7 @@ export type Interview = InterviewSummary & {
     problems: InterviewProblem[];
     /** Submissions that are still being judged */
     waiting: number;
-    /** 0 to 100, once it is over: how much was solved, how fast, and with how few wrong tries. Missing for system design, which no test can judge */
+    /** 0 to 100, once it is over: how much was solved, how fast, and with how few wrong tries. Missing for system design and talks, which no test can judge */
     score?: number;
 };
 /** `left` is missing with premium. */

@@ -224,6 +224,8 @@ export function scoreAssessment(results: { isRight?: boolean }[], marking: Marki
 
 export type AssessmentSummary = {
     id: string; minutes: number; marking: Marking; tag?: string; difficulty?: Difficulty; listTitle?: string;
+    /** The loop it is a round of */
+    loopRunId?: string;
     startedAt: string;
     /** When it ended, or when its time is over */
     endsAt: string; isRunning: boolean; questionCount: number;
@@ -263,7 +265,9 @@ export type CheckedAnswer = z.infer<typeof checkedAnswersSchema>[number];
 export const pickQuestionsSchema = startAssessmentSchema.pick({ count: true, tag: true, difficulty: true, listId: true }).extend({
     userId: z.string().min(1).max(100),
     /** Only taken if there are too few others */
-    solved: z.array(z.string()).max(10000)
+    solved: z.array(z.string()).max(10000),
+    /** Never taken, such as those that were picked for another tag */
+    exclude: z.array(objectId).max(MAX_ASSESSMENT_QUESTIONS).optional()
 });
 export type PickQuestions = z.infer<typeof pickQuestionsSchema>;
 export const pickedQuestionsSchema = z.object({ ids: z.array(objectId), listTitle: z.string().optional() });
