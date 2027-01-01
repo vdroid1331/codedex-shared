@@ -6,11 +6,11 @@ import { DIFFICULTIES, LANGUAGES } from './constants.js';
 import { INTERVIEW_KINDS } from './interviews.js';
 
 /**
- * For users: why a submission failed, three hints for a problem, and a review of accepted code.
+ * For users: why a submission failed, three hints for a problem, a review of accepted code, and what to improve in a written answer or a story.
  * In interviews: an interviewer who asks questions, and feedback at the end.
  * For the admin panel: ideas for tests, a draft of a problem, and what two similar solutions have in common.
  */
-export const AI_KINDS = ['explain', 'hints', 'review', 'interview', 'rubric', 'tests', 'draft', 'match'] as const;
+export const AI_KINDS = ['explain', 'hints', 'review', 'answer', 'story', 'interview', 'rubric', 'tests', 'draft', 'match'] as const;
 export type AIKind = (typeof AI_KINDS)[number];
 
 /** Longer code is refused, because everyone shares a small free limit. */
@@ -30,6 +30,8 @@ export const askAISchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('explain'), submissionId: id }),
     z.object({ kind: z.literal('review'), submissionId: id }),
     z.object({ kind: z.literal('hints'), problemId: id, language: z.enum(LANGUAGES), code: z.string().max(MAX_AI_CODE_LENGTH) }),
+    z.object({ kind: z.literal('answer'), attemptId: id }),
+    z.object({ kind: z.literal('story'), storyId: id }),
     z.object({
         kind: z.literal('interview'), interviewId: id, problemId: id,
         /** Missing for system design. Then `code` is what the user has written and drawn so far, see designToText */
@@ -47,6 +49,8 @@ export type AskAI = z.infer<typeof askAISchema>;
 export const findAISchema = z.union([
     z.object({ submissionId: id }),
     z.object({ matchId: id }),
+    z.object({ attemptId: id }),
+    z.object({ storyId: id }),
     z.object({ interviewId: id, kind: z.literal('rubric').default('rubric') }),
     z.object({ problemId: id, kind: z.enum(['hints', 'tests']).default('hints') }),
     z.object({ kind: z.literal('draft') })
@@ -80,6 +84,17 @@ export const reviewSchema = z.object({
     nextStep: z.string().min(1)
 });
 export type Review = z.infer<typeof reviewSchema>;
+
+/** On a written answer, or on a story for an interview. */
+export const coachingSchema = z.object({
+    summary: z.string().min(1),
+    strengths: z.array(z.string().min(1)).max(5),
+    /** The most important first */
+    improvements: z.array(z.string().min(1)).max(5),
+    /** What an interviewer would ask next */
+    questions: z.array(z.string().min(1)).max(5)
+});
+export type Coaching = z.infer<typeof coachingSchema>;
 
 /** What the interviewer says next. */
 export const interviewReplySchema = z.object({ reply: z.string().min(1) });
@@ -123,7 +138,9 @@ const base = {
     submissionId: z.string().optional(),
     matchId: z.string().optional(),
     interviewId: z.string().optional(),
-    /** Missing for drafts and the feedback on an interview */
+    attemptId: z.string().optional(),
+    storyId: z.string().optional(),
+    /** Missing for stories, drafts and the feedback on an interview */
     problemId: z.string().optional(),
     createdAt: z.string(),
     /** Why there is none, if it FAILED */
@@ -136,6 +153,8 @@ export const aiFeedbackSchema = z.discriminatedUnion('kind', [
     z.object({ ...base, kind: z.literal('explain'), content: explanationSchema.optional() }),
     z.object({ ...base, kind: z.literal('hints'), content: hintsSchema.optional() }),
     z.object({ ...base, kind: z.literal('review'), content: reviewSchema.optional() }),
+    z.object({ ...base, kind: z.literal('answer'), content: coachingSchema.optional() }),
+    z.object({ ...base, kind: z.literal('story'), content: coachingSchema.optional() }),
     /** `text` is what the user said */
     z.object({ ...base, kind: z.literal('interview'), text: z.string(), content: interviewReplySchema.optional() }),
     z.object({ ...base, kind: z.literal('rubric'), content: rubricSchema.optional() }),
@@ -190,6 +209,16 @@ export const helpSchema = z.object({
     }).optional()
 });
 export type Help = z.infer<typeof helpSchema>;
+
+/** Answers of the submission service: what a user wrote, if they may get help with it right now. */
+export const answerSourceSchema = z.object({
+    problemId: z.string(), text: z.string(),
+    /** What they were shown after they sent it */
+    model: z.string(), checklist: z.array(z.string())
+});
+export type AnswerSource = z.infer<typeof answerSourceSchema>;
+export const storySourceSchema = z.object({ title: z.string(), text: z.string() });
+export type StorySource = z.infer<typeof storySourceSchema>;
 
 /** Answer of the submission service: how an interview goes, for the interviewer. */
 export const interviewSourceSchema = z.object({
