@@ -67,7 +67,7 @@ export const RUN_STATUSES = ['PENDING', 'DONE', 'CE', 'IE'] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
 
 /** What users answer with: code, one of some options or a number, or a text. Problems without a kind take code. */
-export const PROBLEM_KINDS = ['code', 'choice', 'written'] as const;
+export const PROBLEM_KINDS = ['code', 'choice', 'written', 'page'] as const;
 export type ProblemKind = (typeof PROBLEM_KINDS)[number];
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;

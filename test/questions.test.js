@@ -60,3 +60,14 @@ test('a typing mistake in a file with questions is noticed', () => {
 test('progress from before written answers has none', () => {
     assert.deepStrictEqual(userProgressSchema.parse({ solved: ['a'], attempted: [] }).done, []);
 });
+
+test('a page has files and tests, and its answer says which of them passed', () => {
+    const page = { type: 'page', files: { js: '' }, solution: { js: 'a' }, tests: [{ name: 'Works', code: 'ok(true)' }] };
+    const question = questionSchema.parse(page);
+    assert.deepStrictEqual([question.library, question.setup, question.files], ['none', '', { js: '' }]);
+    assert.ok(problemContentSchema.safeParse({ ...CONTENT, kind: 'page', question: page }).success);
+    for(const wrong of [{ kind: 'choice', question: page }, { kind: 'page', question: OPTIONS }, { kind: 'page' }]) assert.ok(!problemContentSchema.safeParse({ ...CONTENT, ...wrong }).success);
+    const answer = { type: 'page', files: { js: 'a' }, passed: [true], version: 'v' };
+    assert.ok(answerSchema.safeParse(answer).success);
+    for(const wrong of [{ passed: [] }, { passed: Array(21).fill(true) }, { files: { js: 'a'.repeat(20001) } }]) assert.ok(!answerSchema.safeParse({ ...answer, ...wrong }).success);
+});
