@@ -8,11 +8,22 @@ export const MAX_OPTIONS = 10;
 export const MAX_CHECKLIST = 30;
 export const MAX_ANSWER_LENGTH = 20000;
 
+/** How to design a system, in this order. In the estimates, each answer is a number. The drawing is made on a board. */
+export const DESIGN_STEPS = ['requirements', 'estimates', 'api', 'data', 'drawing', 'deepDives', 'tradeOffs'] as const;
+export type DesignStep = (typeof DESIGN_STEPS)[number];
+export const MAX_ESTIMATES = 6;
+/** In one step */
+export const MAX_STEP_LENGTH = 5000;
+/** As JSON. That is enough for more than 500 shapes */
+export const MAX_DRAWING_LENGTH = 400000;
+
 const objectId = z.string().regex(/^[0-9a-f]{24}$/);
 const text = z.string().trim().min(1).max(2000);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** The name of the code in the problem service that makes the question, with other numbers for each user and day. */
 const generator = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(100).optional();
+
+const checklist = z.array(z.string().max(300)).max(MAX_CHECKLIST, `There can be at most ${MAX_CHECKLIST} points`);
 
 /** What a setter writes, with the key. Users never get it like this. A draft can still lack something. */
 export const questionSchema = z.discriminatedUnion('type', [
@@ -38,27 +49,51 @@ export const questionSchema = z.discriminatedUnion('type', [
     z.object({
         type: z.literal('written'),
         /** What a good answer has. Users tick it once they have sent theirs */
-        checklist: z.array(z.string().max(300)).max(MAX_CHECKLIST, `There can be at most ${MAX_CHECKLIST} points`)
+        checklist
+    }),
+    z.object({
+        type: z.literal('design'),
+        /** Each has a number that can be worked out from the description */
+        estimates: z.array(z.object({
+            text: z.string().max(500), answer: z.number().optional(), tolerance: z.number().min(0).default(0), unit: z.string().trim().max(30).default('')
+        })).max(MAX_ESTIMATES, `There can be at most ${MAX_ESTIMATES} estimates`),
+        checklist
     })
 ]);
 export type Question = z.infer<typeof questionSchema>;
 
 /** Which questions a kind of problem can have. */
 export const fitsKind = (kind: ProblemKind, question: Question | undefined): boolean =>
-    kind === 'code' ? question === undefined : question !== undefined && (question.type === 'written') === (kind === 'written');
+    kind === 'code' ? question === undefined : question !== undefined && ['written', 'design'].includes(question.type) === (kind === 'written');
 
 /** What users see before they answer. The options are in an order of their own for each user. `day` is there if it changes every day. */
 export type ShownQuestion =
     | { type: 'options'; hasSeveral: boolean; options: { id: string; text: string }[]; day?: string }
     | { type: 'number'; unit: string; day?: string }
-    | { type: 'written' };
+    | { type: 'written' }
+    | { type: 'design'; estimates: { text: string; unit: string }[] };
+
+const step = z.string().max(MAX_STEP_LENGTH).optional();
 
 export const answerSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('options'), ids: z.array(z.string().max(40)).min(1, 'Choose an option').max(MAX_OPTIONS) }),
     z.object({ type: z.literal('number'), value: z.number() }),
-    z.object({ type: z.literal('written'), text: z.string().trim().min(1, 'Write an answer').max(MAX_ANSWER_LENGTH) })
+    z.object({ type: z.literal('written'), text: z.string().trim().min(1, 'Write an answer').max(MAX_ANSWER_LENGTH) }),
+    z.object({
+        type: z.literal('design'),
+        /** What was written in each step */
+        texts: z.object({ requirements: step, api: step, data: step, deepDives: step, tradeOffs: step }),
+        /** In the order of the question. Null for those without an answer */
+        estimates: z.array(z.number().nullable()).max(MAX_ESTIMATES),
+        /** The shapes on the board, as JSON of Excalidraw. Only its owner ever gets to see it */
+        drawing: z.string().max(MAX_DRAWING_LENGTH, 'This drawing is too big to be saved').optional()
+    })
 ]);
 export type Answer = z.infer<typeof answerSchema>;
+export type DesignAnswer = Extract<Answer, { type: 'design' }>;
+/** Whether there is anything in it. */
+export const isEmptyDesign = ({ texts, estimates, drawing }: DesignAnswer): boolean =>
+    !drawing && estimates.every(value => value === null) && Object.values(texts).every(text => !text?.trim());
 
 /** What users see once they have answered. */
 export type QuestionReview = {
@@ -67,10 +102,18 @@ export type QuestionReview = {
     /** Of the right options */
     rightIds?: string[];
     number?: { answer: number; tolerance: number; unit: string };
+    /** Of a design */
+    estimates?: { answer: number; tolerance: number }[];
 };
 
 /** Body of POST /api/v1/attempts. `day` is the one of the question, if it has one: it can be past midnight by now. */
-export const createAttemptSchema = z.object({ problemId: objectId, answer: answerSchema, day: day.optional() });
+export const createAttemptSchema = z.object({
+    problemId: objectId,
+    answer: answerSchema.refine(answer => answer.type !== 'design' || !isEmptyDesign(answer), 'Write or draw something first'),
+    day: day.optional(),
+    /** Of an interview about system design. This answer ends it */
+    interviewId: objectId.optional()
+});
 export type CreateAttempt = z.infer<typeof createAttemptSchema>;
 /** The numbers of the points that are ticked, from 0. Also the body of PUT /api/v1/my-problems/:id/checklist, for a problem with code. */
 export const saveChecklistSchema = z.object({ ticked: z.array(z.number().int().min(0).max(MAX_CHECKLIST - 1)).max(MAX_CHECKLIST) });
@@ -93,6 +136,8 @@ export type Attempt = AttemptSummary & {
     /** Only once it is revealed */
     review?: QuestionReview;
     checklist?: { text: string; isTicked: boolean }[];
+    /** Of a design: which estimates are close enough. Null for those without an answer */
+    estimates?: (boolean | null)[];
     /** Whether the problem counts as solved with this answer. Not on the day on which the user saw the right one */
     isSolve: boolean;
 };
@@ -168,7 +213,8 @@ export const checkedAnswersSchema = z.array(z.object({
     /** The answer is one of a question that was changed since the user saw it */
     isOutdated: z.boolean(),
     isRight: z.boolean().optional(),
-    checklist: z.array(text).optional()
+    checklist: z.array(text).optional(),
+    estimates: z.array(z.boolean().nullable()).optional()
 }));
 export type CheckedAnswer = z.infer<typeof checkedAnswersSchema>[number];
 export const pickQuestionsSchema = startAssessmentSchema.pick({ count: true, tag: true, difficulty: true, listId: true }).extend({

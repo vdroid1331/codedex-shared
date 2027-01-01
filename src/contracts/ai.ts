@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { MAX_GENERATORS, problemDraftSchema, signatureSchema, testGeneratorSchema } from './admin.js';
 import { DIFFICULTIES, LANGUAGES } from './constants.js';
+import { INTERVIEW_KINDS } from './interviews.js';
 
 /**
  * For users: why a submission failed, three hints for a problem, and a review of accepted code.
@@ -20,6 +21,7 @@ export const MAX_INTERVIEW_MESSAGES = 12;
 export const MAX_INTERVIEW_MESSAGE_LENGTH = 1000;
 /** Always the same, so it costs nothing. */
 export const INTERVIEW_OPENER = 'Hi! Take a moment to read the problem. Then tell me in your own words what it asks for, and how you would start.';
+export const DESIGN_OPENER = 'Hi! Today you design a system. Take a moment to read what it should do. What would you ask me before you begin, and how big do you think it has to be?';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/);
 
@@ -29,7 +31,9 @@ export const askAISchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('review'), submissionId: id }),
     z.object({ kind: z.literal('hints'), problemId: id, language: z.enum(LANGUAGES), code: z.string().max(MAX_AI_CODE_LENGTH) }),
     z.object({
-        kind: z.literal('interview'), interviewId: id, problemId: id, language: z.enum(LANGUAGES), code: z.string().max(MAX_AI_CODE_LENGTH),
+        kind: z.literal('interview'), interviewId: id, problemId: id,
+        /** Missing for system design. Then `code` is what the user has written and drawn so far, see designToText */
+        language: z.enum(LANGUAGES).optional(), code: z.string().max(MAX_AI_CODE_LENGTH),
         text: z.string().trim().min(1, 'Write something first').max(MAX_INTERVIEW_MESSAGE_LENGTH)
     }),
     z.object({ kind: z.literal('rubric'), interviewId: id }),
@@ -189,6 +193,7 @@ export type Help = z.infer<typeof helpSchema>;
 
 /** Answer of the submission service: how an interview goes, for the interviewer. */
 export const interviewSourceSchema = z.object({
+    kind: z.enum(INTERVIEW_KINDS).default('coding'),
     minutes: z.number(),
     isRunning: z.boolean(),
     /** Since the start, up to its end */
@@ -200,7 +205,9 @@ export const interviewSourceSchema = z.object({
         /** Seconds after the start. Missing if it was not solved */
         solvedAt: z.number().optional(),
         /** Of the accepted submission, or else of the best one. Missing without any */
-        best: z.object({ language: z.enum(LANGUAGES), code: z.string(), status: z.string(), passed: z.number().optional(), total: z.number().optional() }).optional()
+        best: z.object({ language: z.enum(LANGUAGES), code: z.string(), status: z.string(), passed: z.number().optional(), total: z.number().optional() }).optional(),
+        /** About system design: what the interviewer may compare with, and the answer that was sent, as text */
+        model: z.string().optional(), design: z.string().optional()
     }))
 });
 export type InterviewSource = z.infer<typeof interviewSourceSchema>;

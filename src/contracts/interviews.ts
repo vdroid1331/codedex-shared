@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { DIFFICULTIES, type Difficulty, type Language } from './constants.js';
 
-export const INTERVIEW_KINDS = ['coding', 'sql'] as const;
+export const INTERVIEW_KINDS = ['coding', 'sql', 'design'] as const;
 export type InterviewKind = (typeof INTERVIEW_KINDS)[number];
 export const INTERVIEW_MINUTES = [30, 45, 60, 90] as const;
 export const MAX_INTERVIEW_PROBLEMS = 4;
@@ -17,6 +17,7 @@ export const companySchema = z.string().trim().min(1).max(50);
 export const startInterviewSchema = z.object({
     kind: z.enum(INTERVIEW_KINDS).default('coding'),
     minutes: z.union(INTERVIEW_MINUTES.map(minutes => z.literal(minutes))),
+    /** An interview about system design always has one */
     count: z.number().int().min(1).max(MAX_INTERVIEW_PROBLEMS),
     /** Without it, a mix */
     difficulty: z.enum(DIFFICULTIES).optional(),
@@ -46,6 +47,8 @@ export type InterviewProblem = {
     solvedAt?: number;
     /** Of the best try */
     passed?: number; total?: number; language?: Language;
+    /** About system design: the answer that was sent */
+    attemptId?: string;
 };
 export type InterviewSummary = {
     id: string; kind: InterviewKind; minutes: number; difficulty?: Difficulty; company?: string;
@@ -59,7 +62,7 @@ export type Interview = InterviewSummary & {
     problems: InterviewProblem[];
     /** Submissions that are still being judged */
     waiting: number;
-    /** 0 to 100, once it is over: how much was solved, how fast, and with how few wrong tries */
+    /** 0 to 100, once it is over: how much was solved, how fast, and with how few wrong tries. Missing for system design, which no test can judge */
     score?: number;
 };
 /** `left` is missing with premium. */

@@ -6,6 +6,7 @@ export * from './coins.js';
 export * from './constants.js';
 export * from './contests.js';
 export * from './days.js';
+export * from './designText.js';
 export * from './discussions.js';
 export * from './interviews.js';
 export * from './notifications.js';
