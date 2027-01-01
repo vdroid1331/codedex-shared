@@ -63,7 +63,7 @@ export const MAX_NOTE_LENGTH = 20000;
 export const saveNoteSchema = z.object({ note: z.string().max(MAX_NOTE_LENGTH) });
 export const saveBookmarkSchema = z.object({ isBookmarked: z.boolean() });
 /** Only for the user who wrote it. */
-export type MyProblem = { isBookmarked: boolean; note: string };
+export type MyProblem = { isBookmarked: boolean; note: string; /** The numbers of the points of the checklist, from 0 */ ticked: number[] };
 /** `preview` is the beginning of the note. */
 export type NoteSummary = { problem: ListedProblem; preview: string; updatedAt: string };
 

@@ -72,7 +72,7 @@ export type QuestionReview = {
 /** Body of POST /api/v1/attempts. `day` is the one of the question, if it has one: it can be past midnight by now. */
 export const createAttemptSchema = z.object({ problemId: objectId, answer: answerSchema, day: day.optional() });
 export type CreateAttempt = z.infer<typeof createAttemptSchema>;
-/** The numbers of the points that are ticked, from 0. */
+/** The numbers of the points that are ticked, from 0. Also the body of PUT /api/v1/my-problems/:id/checklist, for a problem with code. */
 export const saveChecklistSchema = z.object({ ticked: z.array(z.number().int().min(0).max(MAX_CHECKLIST - 1)).max(MAX_CHECKLIST) });
 
 export type AttemptSummary = {

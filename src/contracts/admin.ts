@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { DIFFICULTIES, type Language, LANGUAGES, MAX_CODE_LENGTH, PROBLEM_KINDS, type ProblemKind, type SubmissionStatus, type Verdict, VERDICTS } from './constants.js';
 import { companySchema } from './interviews.js';
-import { fitsKind, questionSchema } from './questions.js';
+import { fitsKind, MAX_CHECKLIST, questionSchema } from './questions.js';
 import { checkerSchema, limitsSchema, solutionPositionSchema, testCaseSchema } from './schemas.js';
 
 /**
@@ -74,6 +74,8 @@ export const problemContentSchema = z.object({
     description: z.string().max(100000).refine(text => text.trim(), 'Write a statement'),
     /** For questions, this is the explanation or the model answer, which users only see after they have answered */
     editorial: z.string().max(100000).default(''),
+    /** For code: what a good design has, and tests can't see. Users tick it themselves, below the editorial */
+    checklist: z.array(z.string().max(300)).max(MAX_CHECKLIST, `There can be at most ${MAX_CHECKLIST} points`).default([]),
     /** Instead of tests and code, for all kinds but `code` */
     question: questionSchema.optional(),
     checker: checkerSchema.default({ type: 'exact' }),
