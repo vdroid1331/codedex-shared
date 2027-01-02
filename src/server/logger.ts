@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 
 import pino from 'pino';
 
+import { hideSecrets } from './secrets.js';
+
 const requestIds = new AsyncLocalStorage<string>();
 
 /** The id of the request or job being handled, if any. */
@@ -16,13 +18,14 @@ export function toRequestId(header: unknown): string {
     return typeof header === 'string' && /^[\w-]{8,64}$/.test(header) ? header : randomUUID();
 }
 
-/** Writes one JSON object per line to stdout. LOG_LEVEL sets how much is logged. */
+/** Writes one JSON object per line to stdout, without passwords, keys and tokens. LOG_LEVEL sets how much is logged. */
 export function createLogger(service: string, destination?: pino.DestinationStream) {
     const options: pino.LoggerOptions = {
         level: process.env.LOG_LEVEL || 'info',
         base: { service },
         timestamp: pino.stdTimeFunctions.isoTime,
         formatters: { level: label => ({ level: label }) },
+        hooks: { streamWrite: hideSecrets },
         serializers: { err: toLoggableError },
         mixin: () => {
             const requestId = currentRequestId();

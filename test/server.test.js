@@ -56,6 +56,33 @@ test('logs carry the request id, but no headers of failed requests', () => {
     assert.ok(!('requestId' in lines[1]));
 });
 
+test('passwords, keys and tokens never reach a log', () => {
+    process.env.SOME_TEST_KEY = 'a"key-of-20-characters';
+    process.env.SOME_TEST_URL = 'mongodb+srv://ann:p%40ssword-of-ann@cluster.test/x?retryWrites=true';
+    try {
+        const { lines, logger } = memoryLogger();
+        const jwt = `eyJ${'a'.repeat(20)}.${'b'.repeat(20)}.${'c'.repeat(20)}`;
+        logger.error({ err: new Error(`no answer from ${process.env.SOME_TEST_URL}`) }, 'down');
+        logger.info({ key: process.env.SOME_TEST_KEY, headers: { authorization: 'Bearer abcdefgh12345678' }, path: '/login?code=1234567&state=ok', cookie: jwt }, 'p@ssword-of-ann');
+        logger.info({ address: 'http://problem:3000/problems/two-sum', text: 'The key is missing' }, 'nothing to hide');
+        const text = JSON.stringify(lines);
+        for(const secret of ['key-of-20', 'ssword-of-ann', 'abcdefgh1234', '1234567', jwt]) assert.ok(!text.includes(secret), secret);
+        assert.match(lines[0].err.message, /mongodb\+srv:\/\/\[hidden\]@cluster\.test/);
+        assert.match(lines[1].path, /state=ok/);
+        assert.strictEqual(lines[2].address, 'http://problem:3000/problems/two-sum');
+        assert.strictEqual(lines[2].text, 'The key is missing');
+
+        const written = [];
+        const stream = { write: chunk => written.push(chunk) };
+        shared.hideSecretsInOutput([stream]);
+        stream.write(`could not connect to ${process.env.SOME_TEST_URL}\n`);
+        assert.deepStrictEqual(written, ['could not connect to mongodb+srv://[hidden]@cluster.test/x?retryWrites=true\n']);
+    } finally {
+        delete process.env.SOME_TEST_KEY;
+        delete process.env.SOME_TEST_URL;
+    }
+});
+
 test('health is 503 if a dependency fails or hangs', async () => {
     const ok = async () => 'PONG';
     assert.deepStrictEqual(await shared.checkHealth({ redis: ok }), { statusCode: 200, body: { status: 'ok', checks: { redis: 'ok' } } });
