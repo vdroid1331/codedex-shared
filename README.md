@@ -5,11 +5,11 @@ What the [CodeDex](https://github.com/vdroid1331/codedex-infra) services have in
 | Import | Contents | Used by |
 |---|---|---|
 | `codedex-shared/contracts` | Languages and what editors call them, verdicts, queue and event names, permissions, badges, and Zod schemas of forms, of the admin panel, of discussions, of questions, answers, pages, designs, stories and timed tests, of contests, of interviews and loops, of rooms, of AI feedback, of articles, roadmaps and projects, of files and runs of projects, of payments, of coins, of days, of notifications and of everything services send each other | Services and frontend |
-| `codedex-shared/server` | Environment checks, JSON logger with request ids, errors, health checks, Express middleware, checks of access tokens and service tokens, the audit log, the site settings and how driver code goes around a solution | Services only |
+| `codedex-shared/server` | Environment checks, JSON logger with request ids that hides secrets, errors, health checks, Express middleware, checks of access tokens and service tokens, the audit log, the site settings and how driver code goes around a solution | Services only |
 
 ## Install
 
-    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.25.0/codedex-shared-1.25.0.tgz
+    npm install https://github.com/vdroid1331/codedex-shared/releases/download/v1.33.0/codedex-shared-1.33.0.tgz
 
 ## Who may do what
 
@@ -19,6 +19,10 @@ What the [CodeDex](https://github.com/vdroid1331/codedex-infra) services have in
 `req.user` has the `id`, the `username` and the `permissions`. It refuses tokens that are wrong, expired or were taken back. If Redis can't tell, it refuses all of them.
 
 Between services, `serviceTokenHeader` makes a token for one minute and one service, and `requireServiceToken` checks it. Both use `INTERNAL_API_KEY`, which itself is never sent.
+
+## Secrets and logs
+
+Each line of `createLogger` goes through `hideSecrets` first. It takes out the values of environment variables that end with `KEY`, `SECRET`, `PASSWORD` or `TOKEN`, passwords in addresses, access tokens and codes in a query. Scripts print without a logger, so they call `hideSecretsInOutput()` at the start.
 
 ## What admins do
 
